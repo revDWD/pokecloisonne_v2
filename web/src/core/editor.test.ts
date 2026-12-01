@@ -131,6 +131,21 @@ describe("editing", () => {
     const few = review(design, replay(design, [{ op: "set_level", level: 4 }]));   // eyes absorbed
     expect(few.cells).toBe(3);
   });
+  it("styling rounds corners without changing the cells, and is one undoable op", () => {
+    const d = new Uint8Array(W * H);
+    paintLine(d, W, H, [[150, 100], [450, 100], [450, 350], [150, 350], [150, 100]], 2);      // a box
+    paintLine(d, W, H, [[150, 220], [220, 180], [290, 260], [360, 180], [450, 220]], 2);      // a zigzag across it
+    const box: Ink = { data: d, width: W, height: H, mm_per_px: MM };
+    const plain = derive(box, []), styled = derive(box, [{ op: "set_style", on: true }]);
+    expect(styled.design.cells.length).toBe(plain.design.cells.length);
+    expect(review(styled.design, styled.state).corners).toBeLessThan(review(plain.design, plain.state).corners);
+    expect(review(styled.design, styled.state).issues.some((i) => i.kind === "crossing")).toBe(false);
+    for (const w of styled.design.walls.filter((x) => !x.closed)) {                           // junctions did not move
+      const ends = [w.points[0], w.points[w.points.length - 1]];
+      for (const e of ends) expect(plain.design.walls.some((p) => p.points.some((q) => Math.hypot(q[0] - e[0], q[1] - e[1]) < 1e-9))).toBe(true);
+    }
+    expect(derive(box, [{ op: "set_style", on: true }, { op: "set_style", on: false }]).design.walls[0].points).toEqual(plain.design.walls[0].points);
+  });
   it("flags a sliver between two close wires", () => {
     const d = new Uint8Array(W * H);
     ring(d, 300, 230, 150);

@@ -29,7 +29,8 @@ export type Op =
   | { op: "reset_wall"; at: Pt }
   | { op: "add_stroke"; points: Pt[] }              // draw a wire: closes a gap, splits a cell, or stands free
   | { op: "merge"; a: Pt; b: Pt }                   // remove every wire between the cells at a and b
-  | { op: "set_color"; at: Pt; color: string };
+  | { op: "set_color"; at: Pt; color: string }
+  | { op: "set_style"; on: boolean };           // the optional cloisonné styling pass
 
 const isPt = (p: unknown): p is Pt => Array.isArray(p) && p.length === 2 && p.every((v) => Number.isFinite(v) && Math.abs(v) < 1000);
 
@@ -39,6 +40,7 @@ export function validOp(o: unknown): o is Op {
   if (!x || typeof x !== "object") return false;
   switch (x.op) {
     case "set_level": return Number.isFinite(x.level);
+    case "set_style": return typeof x.on === "boolean";
     case "set_wall": return isPt(x.at) && typeof x.wire === "boolean";
     case "reset_wall": return isPt(x.at);
     case "add_stroke": return Array.isArray(x.points) && x.points.length >= 2 && x.points.length <= 5000 && x.points.every(isPt);
@@ -54,6 +56,9 @@ export interface EditState {
   colors: Map<number, string>;      // base cell id -> user colour
   unresolved: number;               // edits whose place no longer matches anything
 }
+
+/** Whether the styling pass is on after these ops. */
+export const styledOf = (ops: readonly Op[]): boolean => ops.reduce((v, o) => (o.op === "set_style" ? o.on : v), false);
 
 export const strokesOf = (ops: readonly Op[]): Pt[][] =>
   ops.flatMap((o) => (o.op === "add_stroke" ? [o.points] : []));

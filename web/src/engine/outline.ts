@@ -34,7 +34,11 @@ export function strokeWidth(ink: Ink): number {
   return Math.max(2, 2 * v[v.length >> 1]);
 }
 
-export function interpretOutline(ink: Ink, opts: { simplify_mm?: number } = {}): Design {
+/** Smoothing for the optional styling pass: stronger low-pass, larger minimum radius, corners
+ *  up to a right angle rounded off, and more freedom to leave the drawn line. Experimental. */
+export const STYLE_SMOOTH = { sigma_mm: 0.9, min_radius_mm: 1.6, max_shift_mm: 0.8, corner_deg: 100 };
+
+export function interpretOutline(ink: Ink, opts: { simplify_mm?: number; styled?: boolean } = {}): Design {
   const { width: w, height: h, mm_per_px: mm } = ink;
   const tol = (opts.simplify_mm ?? 0.12) / mm;
   // Solid black shapes (a filled eye, a pupil) are areas, not very thick lines: hollow them
@@ -81,18 +85,22 @@ export function interpretOutline(ink: Ink, opts: { simplify_mm?: number } = {}):
     border[arc.a].set(arc.b, (border[arc.a].get(arc.b) ?? 0) + len);
     border[arc.b].set(arc.a, (border[arc.b].get(arc.a) ?? 0) + len);
     // bend-aware smoothing: wobble goes, deliberate corners and the junction ends stay
-    const p = smoothPath(arc.pts.map(([x, y]): Pt => [x * mm, y * mm]), arc.island);
+    // small closed shapes (an eye) are not styled: heavy smoothing would shrink them
+    const style = opts.styled && !(arc.island && length(arc.pts) * mm < 20) ? STYLE_SMOOTH : undefined;
+    const p = smoothPath(arc.pts.map(([x, y]): Pt => [x * mm, y * mm]), arc.island, style);
     walls.push({ id: `w${walls.length + 1}`, a: arc.a, b: arc.b, level: 0, closed: arc.island, free: false, length_mm: length(p), points: p });
     rough.push(arc);
   }
   // Smoothing moves neighbouring walls independently. If two of them now cross, put those
   // two back to the plain traced line, which cannot cross.
-  for (let pass = 0; pass < 2; pass++) {
+  for (let pass = 0; pass < 3; pass++) {
     const bad = new Set(findCrossings(walls).flatMap((c) => [c.a, c.b]));
     if (!bad.size) break;
     walls.forEach((wl, i) => {
       if (!bad.has(wl.id)) return;
-      wl.points = chaikin(simplify(rough[i].pts, tol), 2, rough[i].island).map(([x, y]): Pt => [x * mm, y * mm]);
+      // first retreat from styling to plain smoothing, then to the traced line
+      wl.points = pass === 0 && opts.styled ? smoothPath(rough[i].pts.map(([x, y]): Pt => [x * mm, y * mm]), rough[i].island)
+        : chaikin(simplify(rough[i].pts, tol), 2, rough[i].island).map(([x, y]): Pt => [x * mm, y * mm]);
       wl.length_mm = length(wl.points);
     });
   }
@@ -108,7 +116,7 @@ export function interpretOutline(ink: Ink, opts: { simplify_mm?: number } = {}):
   const loose = new Uint8Array(w * h);
   for (let i = 0; i < loose.length; i++) loose[i] = data[i] && dist[i] > r ? 1 : 0;
   for (const path of strokes(thin(loose, w, h), w, h)) {
-    const p = smoothPath(path.map(([x, y]): Pt => [x * mm, y * mm]), false);
+    const p = smoothPath(path.map(([x, y]): Pt => [x * mm, y * mm]), false, opts.styled ? STYLE_SMOOTH : undefined);
     const len = length(p);
     if (len < 1) continue;
     const [mx, my] = path[path.length >> 1];

@@ -2,7 +2,7 @@
 // (design graph, state, review) is derived, so undo, autosave and reopening are one mechanism.
 import { interpretOutline, strokeWidth, type Ink } from "../engine/outline";
 import { paintLine } from "../engine/raster";
-import { replay, strokesOf, validOp, type Design, type EditState, type Op, type Pt } from "./graph";
+import { replay, strokesOf, styledOf, validOp, type Design, type EditState, type Op, type Pt } from "./graph";
 
 export interface Project { format: "pokecloisonne-project/0.3"; name: string; ink: Ink; ops: Op[] }
 
@@ -20,11 +20,11 @@ export function inkWith(ink: Ink, strokes: Pt[][], strokePx: number): Ink {
 /** Design and edit state for a project. Re-interprets only when the drawn strokes change.
  *  Throws, leaving the cache as it was, if the drawing has no enclosed areas. */
 export function derive(ink: Ink, ops: readonly Op[]): { design: Design; state: EditState; ink: Ink } {
-  const strokes = strokesOf(ops), key = JSON.stringify(strokes);
+  const strokes = strokesOf(ops), styled = styledOf(ops), key = (styled ? "S" : "P") + JSON.stringify(strokes);
   if (!cache || cache.ink !== ink || cache.key !== key) {
     const stroke = cache?.ink === ink ? cache.stroke : Math.min(40, Math.max(3, strokeWidth(ink)));
     const painted = inkWith(ink, strokes, stroke);
-    cache = { ink, key, stroke, painted, design: interpretOutline(painted) };
+    cache = { ink, key, stroke, painted, design: interpretOutline(painted, { styled }) };
   }
   return { design: cache.design, state: replay(cache.design, ops), ink: cache.painted };
 }

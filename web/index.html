@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>PokeCloisonne</title>
+  <title>PokeCloisonne: Outline to Cloisonné Manufacturing Kit</title>
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
   <header>
     <h1>PokeCloisonne</h1>
-    <span class="tag">outline to cloisonné pattern · early build · everything stays in your browser</span>
+    <span class="tag">Outline to Cloisonné Manufacturing Kit</span>
   </header>
   <main>
     <section id="start">
-      <p>Start from a clean outline drawing: an SVG, or a PNG at least 600 pixels wide across the part you want. Mark the illustration, then refine the wire pattern.</p>
+      <p>Turn an outline into a wire pattern, a cut list and a print template for a real cloisonné card. Your files stay in your browser. Start from a clean outline drawing: an SVG, or a PNG at least 600 pixels wide across the part you want. Mark the illustration, then refine the wire pattern.</p>
       <div class="row">
         <label class="btn primary">Choose outline<input id="file" type="file" accept="image/*,.svg" hidden /></label>
         <button id="demo" class="btn">Try the demo drawing</button>
@@ -71,6 +71,7 @@
           <span id="detailnote" class="note"></span>
         </div>
         <label class="check"><input id="ghosts" type="checkbox" checked /> Show removed lines (dashed)</label>
+        <label class="check"><input id="style" type="checkbox" /> Cloisonné styling (experimental): rounder, more flowing wires</label>
         <div id="gapbox" class="group" hidden>
           <span id="gapcount"></span>
           <button id="closegaps" class="btn">Close them all</button>
