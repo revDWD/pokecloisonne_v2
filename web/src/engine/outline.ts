@@ -117,6 +117,22 @@ export function interpretOutline(ink: Ink, opts: { simplify_mm?: number; styled?
   for (let i = 0; i < loose.length; i++) loose[i] = data[i] && dist[i] > r ? 1 : 0;
   for (const path of strokes(thin(loose, w, h), w, h)) {
     const p = smoothPath(path.map(([x, y]): Pt => [x * mm, y * mm]), false, opts.styled ? STYLE_SMOOTH : undefined);
+    // A line that branches off an outline was cut back from it when the loose ink was
+    // separated. Carry each such end on to the wall so it butts against it, as drawn.
+    const reach = (r + 4) * mm;
+    for (const end of [0, p.length - 1]) {
+      let best: Pt | null = null, bd = reach;
+      for (const wl of walls) {
+        if (wl.free) continue;
+        for (let i = 1; i < wl.points.length; i++) {
+          const [ax, ay] = wl.points[i - 1], [bx, by] = wl.points[i], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+          const t = l2 ? Math.max(0, Math.min(1, ((p[end][0] - ax) * dx + (p[end][1] - ay) * dy) / l2)) : 0;
+          const q: Pt = [ax + t * dx, ay + t * dy], d = Math.hypot(p[end][0] - q[0], p[end][1] - q[1]);
+          if (d < bd) { bd = d; best = q; }
+        }
+      }
+      if (best) { if (end === 0) p.unshift(best); else p.push(best); }
+    }
     const len = length(p);
     if (len < 1) continue;
     const [mx, my] = path[path.length >> 1];

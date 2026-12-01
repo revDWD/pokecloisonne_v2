@@ -61,7 +61,7 @@ Read this first, then the documents it points to. Update section 5 whenever the 
 10. **The ink is the source of truth.** A project is the cropped ink mask plus the op list.
     Edits that change topology paint into the ink and the design is derived again; edits
     name places in millimetres, never ids.
-7. **V1's bench-frozen geometry stays frozen** when the fixtures are brought over: tray pocket
+7. **V1's bench-frozen geometry stays frozen** in `cad/`: tray pocket
    64.0 x 89.0 mm with its three datum pads, `slot_clear = 0.25`. The `.scad` files remain the
    source of truth for fixtures.
 8. **Look at the picture.** After any interpreter change, run it on real outlines and look at the
@@ -101,4 +101,9 @@ message whether the change was software-checked only.
   `docs/ROADMAP.md` (tooling in the kit, SVG, styling pass, general Studio mode). The kit still
   contains no STL; `web/src/core/scad.ts` writes V1's `pattern_data.scad` and was proven in
   node only. The styling pass is an experimental checkbox.
+- 2026-12, manufacturing loop: `cad/` holds the fixtures (from V1); `web/src/cad/` builds them in
+  a Web Worker; `web/src/core/gate.ts` decides whether they may be built; `scad.ts` writes
+  `pattern_data.scad` and places pins; `guide.ts` writes the print and assembly guides;
+  `cad/build/` is the offline build and CI check. The next milestone is the owner's physical
+  build; do not start new workflows before it.
 - Waiting on the owner: `docs/DECISIONS.md` Q-list. Wanted from the owner: sample SVG files; agreement to copy V1's `cad/` here.

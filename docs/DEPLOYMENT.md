@@ -29,6 +29,11 @@ under the 25 MiB per-file cap [docs].
 The Target and Phase 1 sections elsewhere on this page describe the Container design that was
 dropped; they are kept only as a record.
 
+The fixture builder adds about 10 MB of static files under `web/dist/openscad/` (fetched only
+when a kit with fixtures is exported) and about 0.7 MB of prebuilt STLs under `fixtures/`.
+Cloudflare serves `.wasm` with the right content type and compresses it. See
+`web/public/openscad/NOTICE.txt` for the GPL notice; check its upstream URLs before going public.
+
 ## Runbook
 
 `web/wrangler.jsonc` is written for this and has never been run.

@@ -219,13 +219,17 @@ function buildWalls(design: Design) {
   $<HTMLInputElement>("detail").max = String(stops.length - 1);
 }
 
-const SYMBOL: Record<string, string> = { small_cell: "S", narrow_cell: "N", short_wire: "T", dangling: "?", free_wire: "F", tight_bend: "B", crossing: "X" };
+const SYMBOL: Record<string, string> = { small_cell: "S", narrow_cell: "N", short_wire: "T", dangling: "?", free_wire: "F", tight_bend: "B", crossing: "X", tooling: "G" };
 
 function render() {
   if (!project) return;
   const { design, state } = derive(project.ink, history.ops);
   if (builtFor !== design) buildWalls(design);
   const groups = cellGroups(design, state), info = groupInfo(design, groups, state), rv: Review = review(design, state);
+  // what would stop the fixtures being made; worked out only when the review is open
+  if (reviewing)
+    for (const g of toolingGate(design, state).issues)
+      if (g.code !== "crossing" && g.at) { rv.issues.unshift({ kind: "tooling", at: g.at, walls: g.walls, message: (g.blocking ? "Stops the fixtures: " : "") + g.message }); for (const w of g.walls) rv.flagged.add(w); }
   const { width, height, labels } = design.label_map;
 
   // fills: recolour the label map by colour cell
@@ -461,7 +465,8 @@ $("kit").addEventListener("click", async () => {
         }
       } catch { stlNote += "The standard parts (tray, coupon, press block, spreader) could not be loaded. "; }
       if (blocking.length) {
-        stlNote += `Fixtures for this pattern were NOT made: ${blocking.map((i) => i.message).join(" ")} `;
+        const close = blocking.filter((i) => i.code === "groove_too_close").length, other = blocking.length - close;
+        stlNote += `Fixtures for this pattern were NOT made: ${close ? `${close} place${close === 1 ? "" : "s"} where two wires are too close for the wall between their grooves to print` : ""}${close && other ? ", and " : ""}${other ? `${other} other problem${other === 1 ? "" : "s"}` : ""}. `;
         for (const p of PATTERN_PARTS) fixtures.push({ file: p.file, what: p.what, prebuilt: false, included: false });
       } else {
         kitAbort = new AbortController();
@@ -493,7 +498,8 @@ $("kit").addEventListener("click", async () => {
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([zip], { type: "application/zip" })), download: `${name}_Manufacturing_Kit.zip` });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    status(stlNote ? `Kit exported. ${stlNote}Open the Manufacturability review to find the places.` : "");
+    status(stlNote ? `Kit exported without pattern fixtures. ${stlNote}Open the Manufacturability review: they are marked G.` : "");
+    if (blocking.length && !reviewing) { reviewing = true; render(); }
   } catch (e) {
     status((e as Error).name === "AbortError" ? "Kit export cancelled." : `Could not build the kit: ${(e as Error).message}`);
   }

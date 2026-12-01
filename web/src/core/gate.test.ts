@@ -96,3 +96,15 @@ describe("toolingGate", () => {
     for (const i of r.issues) expect(i.message).not.toMatch(/pinch|polyline|CGAL|vertex|undefined|NaN/i);
   });
 });
+
+
+import { derive as deriveAll } from "./session";
+describe("butt joints are not pinches", () => {
+  it("passes the demo with every line a wire (many T junctions)", () => {
+    const { design, state } = deriveAll(demoInk(), [{ op: "set_level", level: 0 }]);
+    const g = toolingGate(design, state);
+    // the demo's mouth really does touch the top of the belly outline (about 19.6, 18.8 mm): that one is genuine
+    const far = g.issues.filter((i) => i.code === "groove_too_close" && i.blocking && Math.hypot(i.at![0] - 19.6, i.at![1] - 18.8) > 2);
+    expect(far.map((i) => [i.at, i.message])).toEqual([]);
+  });
+});

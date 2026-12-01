@@ -1,5 +1,9 @@
 # PokeCloisonne V2
 
+Fixture sources live in `cad/` (brought over from V1; this is now the one fixture system). The
+browser builds them with OpenSCAD compiled to WebAssembly (`web/public/openscad/`, GPL, see its
+`NOTICE.txt`). `cad/build/` is the offline build used by CI and for the prebuilt parts.
+
 A tool for turning **outline artwork** into a real cloisonné card: upload a line drawing of a
 card or character, mark the illustration, refine the wire pattern by eye, review how buildable
 it is, and (planned) download a manufacturing kit for flat wire, a wooden blank and 3D-printed
@@ -33,9 +37,10 @@ Everything runs in the browser. Nothing is uploaded and there is no backend.
 | Editing: tap a line on / off, draw a wire (close a gap, split a cell, free wire), merge two cells, colour a cell, detail slider, gap suggestions, undo / redo | Works |
 | Whole-card view with the three frame wires; master pattern SVG download | Works |
 | Manufacturability review (off by default, one button): small cell, narrow cell, short wire, free wire, wire that separates nothing | Works; every limit is an assumption from V1, not bench-tested |
-| Export manufacturing kit (.zip): master pattern, print template, preview, cut list, report, project | Works; **no fixtures (STL) or assembly guide yet** |
+| Export manufacturing kit (.zip): master pattern, print template, preview, cut list, report, print guide, assembly guide, `pattern_data.scad`, project | Works |
+| 3D-printable fixtures in the kit: wire jig, frame mandrels, pin jig, transfer stamp built in the browser for the pattern (about a minute); registration tray, tolerance coupon, press block, glue spreader, transfer coupon prebuilt | Works in Chromium; all STLs watertight. **Never printed from V2** |
+| Tooling gate: fixtures are not made if wires cross or two grooves are too close to print; the places are marked G in the review | Works; thresholds assumed |
 | Project file, autosave, resume | Works |
-| Fixtures (STL) and assembly guide in the kit | **Not in the app.** Proven in node only: V1's fixtures build from a V2 pattern (`docs/research/fixtures_v2.md`) |
 | Cloisonné styling pass | Experimental checkbox |
 | Bend-aware smoothing (wobble removed, deliberate corners and junctions kept), crossing check, tight-curve check | Works; software-checked, limits assumed |
 | Cleanup at the default detail: slivers between close lines merge; nearly straight free wires start hidden | Works |

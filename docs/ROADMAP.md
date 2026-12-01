@@ -19,25 +19,28 @@ not on this list.
 
 Every item is judged by one question: does it reduce the work needed to build a real piece?
 
-### A. Printable tooling in the kit (highest value; evidence in `research/fixtures_v2.md`)
+### A. Close the manufacturing loop (the owner's first priority, 2026-12)
 
-Today the kit contains no STL and no OpenSCAD. Measured in node, not in a browser: V1's
-unchanged `.scad` files build from a V2 pattern through `web/src/core/scad.ts`
-(wire jig, pin jig, frame mandrels, transfer stamp; watertight with CGAL in about 46 s for a
-5-wire demo, about 1 s with Manifold but not watertight; V1's `verify.py` passes).
+Milestone: upload outline, edit, export full kit, print fixtures, build a real piece.
 
-| Step | What |
+| Step | State |
 |---|---|
-| A1 | Pin placement for smooth curves (V1's rule finds 2 pins where its own demo had 15) |
-| A2 | Review becomes a gate for tooling: no crossing, no grooves closer than the printable land |
-| A3 | openscad-wasm in a Web Worker: `.scad` files and a font bundled, one part at a time, progress, cancel, errors shown |
-| A4 | Pattern-independent parts prebuilt once: registration tray, tolerance coupon, press block, glue spreader |
-| A5 | STLs and the assembly guide in the zip, labelled not bench-tested; GPL notice and source offer for the OpenSCAD build |
-| A6 | CI builds the demo kit and runs V1's `verify.py` (needs the owner's agreement to copy V1's `cad/` here) |
-| A7 | The owner prints one kit. Nothing before this is validated |
+| A1 Forming pins placed by bend geometry | Done (software): 11 pins on the demo where V1's rule gave 2 |
+| A2 Tooling gate | Done (software): crossings and grooves too close block the fixtures; joints and their taper do not |
+| A3 Fixtures built in the browser (CGAL, Web Worker, progress, cancel) | Done; verified in Chromium on the production build |
+| A4 Pattern-independent parts prebuilt, with manifest | Done; registration tray identical to V1's reference (volume within 0.002 mm3) |
+| A5 STLs, print guide and assembly guide in the zip; GPL notice | Done |
+| A6 CI builds the demo fixtures, runs `verify.py`, fails if prebuilt parts go stale | Written; not yet run on GitHub |
+| **A7 The owner prints a kit and builds a card** | **Not done. Nothing above is validated until this happens** |
+| A8 Detail formers for small closed loops (`docs/DETAIL_FIXTURES.md`) | Designed; `cad/detail_formers.scad` is untested and unrendered; first step is a 30-minute coupon print |
 
-Risk: CGAL time and memory grow fast with point count (an earlier spike: 94 s at 2,500 points).
-Real card patterns have not been built yet.
+Measured: full kit for the demo in 42 s; for a real outline (26 wires, 738 points) in 66 s;
+nine STLs, all watertight. Two other real outlines were each held back by two places where
+wires are genuinely too close; fixing those is an editing job.
+
+Known gaps before A7: the wall between grooves near a shallow joint tapers to nothing (allowed,
+reported); V1's pin holes are 1.6 mm against 2.0 mm printed pins (unchecked); the guide's glue
+quantity and every step after the first press are untested; no build has been tried on a phone.
 
 ### B. SVG as a preferred input (evidence in `research/svg.md`)
 
@@ -77,8 +80,8 @@ card first.
 
 ### Suggested order
 
-A1 to A5 (tooling in the kit), then B1 (SVG triage), then C made real, then D. A7 (a real
-build) should happen as early as the owner is willing.
+Owner's order (2026-12): tooling, gating, the first physical build (A7), then the styling
+pass, then SVG triage if needed, then Studio. No new workflows until A7 has happened.
 
 Standing, alongside: V1's bench validation round 2 (mandrels, inverted transfer, flush outer
 loop) is still open and no software can close it.

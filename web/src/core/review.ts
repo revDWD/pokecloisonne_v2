@@ -14,7 +14,7 @@ export const LIMITS = {
   tight_mm: 0.6,         // length of too-tight bend in one wall before it is worth mentioning
 };
 
-export type IssueKind = "small_cell" | "narrow_cell" | "short_wire" | "free_wire" | "dangling" | "tight_bend" | "crossing";
+export type IssueKind = "small_cell" | "narrow_cell" | "short_wire" | "free_wire" | "dangling" | "tight_bend" | "crossing" | "tooling";
 export interface Issue { kind: IssueKind; at: Pt; walls: string[]; message: string }
 
 export interface Review {

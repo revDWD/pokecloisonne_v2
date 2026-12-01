@@ -32,6 +32,11 @@ Dated 2026-12-01 unless noted. "Evidence" says what the decision rests on.
 | D18 | A general "Cloisonné Studio" is the same code with a piece profile, after card tooling works | Owner's direction, 2026-12; only the window, frames and fixtures are card-specific |
 | D19 | Title: "PokeCloisonne: Outline to Cloisonné Manufacturing Kit". It does not say "3D printable" until the kit contains printable tooling | Owner's request to state value; kept honest |
 
+| D20 | V1's fixture sources live in `cad/` here and are the one fixture system; V1 is reference only | Owner, 2026-12 |
+| D21 | Fixtures for a pattern are made only if the tooling gate passes; the kit is still exported without them, saying why | A jig with walls that cannot print wastes a print; measured on real outlines |
+| D22 | Secondary detail tools start with one: a loop former for small closed loops, whose formed loop drops into the main jig. Split jigs, masks and sub-assemblies are deferred until the first build | `DETAIL_FIXTURES.md`; one transfer, one registration |
+| D23 | Title says "3D-Printable" now that the kit contains printable fixtures | D19's condition is met |
+
 D1 and D2 now describe the colour experiment only. D3, D4, D6, D7 (as content and rules to
 carry over), D9 and D10 stand.
 

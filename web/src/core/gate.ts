@@ -20,6 +20,7 @@ export const GATE = {
   warn_points: 2000,                 // ASSUMED: fixtures_v2.md: CGAL jig 94 s and ~380 MB at 2490 points, 29 s at 328
   snap_mm: 0.3,                      // a wire end this close to the frame is a butt joint (same 0.3 as scad.ts onWindow)
   junction_ignore_mm: 2.0,           // grooves merge where wires meet by design; ignore this far from a junction
+  taper_mm: 4.0,                     // ASSUMED: within this of a joint of either wire, closeness is the joint's taper, not a pinch
   off_tol_mm: 0.05,                  // how far outside the window a point may stray before it is reported
 };
 
@@ -49,6 +50,31 @@ export function toolingGate(design: Design, state: EditState): GateResult {
     if (!w.closed) { pts[0] = snapEnd(pts[0], W, H); pts[pts.length - 1] = snapEnd(pts[pts.length - 1], W, H); }
     return { id: "w" + String(i).padStart(5, "0"), points: pts };
   });
+  // A wire that butts against another is cut 0.25 mm short of it for the fixtures (a length
+  // stop). For this check that end belongs ON the wire it meets: it is a joint, not a pinch.
+  const joints = new Map<string, Pt[]>();                           // where each wire butts against something
+  const BUTT = SCAD_DEFAULTS.groove_w;                              // generous: covers the 0.25 mm stop
+  lines.forEach((l, i) => {
+    if (wires[i].closed) return;
+    for (const end of [0, l.points.length - 1]) {
+      const e = l.points[end], prev = l.points[end === 0 ? Math.min(2, l.points.length - 1) : Math.max(0, l.points.length - 3)];
+      const hl = Math.hypot(e[0] - prev[0], e[1] - prev[1]) || 1, hx = (e[0] - prev[0]) / hl, hy = (e[1] - prev[1]) / hl;   // heading at the end
+      let best: Pt | null = null, bd = BUTT;
+      for (const o of lines) {
+        for (let k = 1; k < o.points.length; k++) {
+          if (o === l && Math.abs(k - end) < 3) continue;           // not its own neighbouring segment
+          const [ax, ay] = o.points[k - 1], [bx, by] = o.points[k], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+          const t = l2 ? Math.max(0, Math.min(1, ((e[0] - ax) * dx + (e[1] - ay) * dy) / l2)) : 0;
+          const q: Pt = [ax + t * dx, ay + t * dy], d = Math.hypot(e[0] - q[0], e[1] - q[1]);
+          // a butt joint runs INTO the other wire; a wire lying alongside another does not
+          const along = d > 1e-9 ? ((q[0] - e[0]) * hx + (q[1] - e[1]) * hy) / d : 1;
+          if (d < bd && along > 0.6) { bd = d; best = q; }
+        }
+      }
+      if (best) { l.points[end] = best; joints.set(l.id, [...(joints.get(l.id) ?? []), best]); }
+      else if (e[0] < 1e-6 || e[1] < 1e-6 || e[0] > W - 1e-6 || e[1] > H - 1e-6) joints.set(l.id, [...(joints.get(l.id) ?? []), e]);   // ends on the frame
+    }
+  });
   const walls = new Map(lines.map((l, i) => [l.id, wires[i].walls]));
   const FRAME = "~frame";
   const frame: Line = { id: FRAME, points: [[0, 0], [W, 0], [W, H], [0, H], [0, 0]] };
@@ -72,7 +98,11 @@ export function toolingGate(design: Design, state: EditState): GateResult {
     const land = p.gap_mm - GATE.groove_w;
     minLand = Math.min(minLand, land);
     if (land >= GATE.warn_land_mm) continue;
-    const blocking = land < GATE.hard_land_mm, frameHit = p.a === FRAME || p.b === FRAME, w = wallsOf(p.a, p.b);
+    // Two wires that meet at a shallow angle run close together as they approach the joint; the
+    // wall between their grooves tapers to nothing there in any jig. That is not a reason to
+    // refuse the tooling, only something to know about.
+    const taper = [p.a, p.b].some((id) => (joints.get(id) ?? []).some((e) => Math.hypot(e[0] - p.at[0], e[1] - p.at[1]) < GATE.taper_mm));
+    const blocking = land < GATE.hard_land_mm && !taper, frameHit = p.a === FRAME || p.b === FRAME, w = wallsOf(p.a, p.b);
     const gap = mm1(Math.max(land, 0) + GATE.groove_w) ;
     if (frameHit)
       issues.push({ code: "frame_clash", blocking, at: p.at, walls: w, message: blocking
