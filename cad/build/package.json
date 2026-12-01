@@ -1,0 +1,14 @@
+{
+  "name": "cloisonne-cad-build",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reproducible node build of the OpenSCAD fixtures (pinned openscad wasm)",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "fflate": "0.8.3",
+    "openscad-playground": "2.4.0"
+  }
+}
