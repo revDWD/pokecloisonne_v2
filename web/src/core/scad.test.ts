@@ -83,6 +83,9 @@ describe("pattern_data.scad", () => {
     mkdirSync(dir, { recursive: true });
     writeFileSync(dir + "/pattern_data.scad", text);
     const d = patternData(design, state, "demo");
+    const all = { ...state, level: -Infinity };      // every wall a wire: free stroke, T junctions, small pupils
+    writeFileSync(dir + "/pattern_all.scad", patternDataScad(design, all, "demoall"));
+    writeFileSync(dir + "/pattern_all_stats.json", JSON.stringify({ wires: patternData(design, all, "x").wires.length, points: patternData(design, all, "x").points, pins: patternData(design, all, "x").pins.length, chain: chainWires(design, all).length }));
     writeFileSync(dir + "/pattern_stats.json", JSON.stringify({ wires: d.wires.length, points: d.points, pins: d.pins.length, chain: chainWires(design, state).length, walls: design.walls.length }));
   });
 });
