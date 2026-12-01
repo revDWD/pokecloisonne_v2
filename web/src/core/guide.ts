@@ -180,7 +180,7 @@ export function assemblyGuide(g: GuideInput): string {
   o.push("> - **Not tested in this version:** everything else. That includes the transfer procedure, the glue amount and all the timings, the frame mandrel sizes, and filling the cells. Treat every quantity below as a starting point, and write down what happens.");
   o.push("");
   o.push("## This card at a glance", "");
-  o.push(`- ${wires.length} art wire${wires.length === 1 ? "" : "s"}, ${f1(artMm)} mm in total, and 3 frame loops. Numbers W1 to W${wires.length} are printed on ${code("previews/master_pattern.svg")} and ${code("previews/preview.png")}, longest first. Lengths are in ${code("manufacturing/cut_list.txt")}.`);
+  o.push(`- ${wires.length} art wire${wires.length === 1 ? "" : "s"}, ${f1(artMm)} mm in total, and 3 frame loops. Numbers W1 to W${wires.length} are printed on ${code("previews/master_pattern.svg")} and ${code("previews/preview.png")}. The numbers are the order you load the jig in, so W1 goes in first. Lengths are in ${code("manufacturing/cut_list.txt")}; ${code("manufacturing/build_sheet.html")} is the bench sheet with every wire drawn alone at true size.`);
   o.push(`- ${tweezers.length} wire${tweezers.length === 1 ? " is" : "s are"} under ${LIMITS.tweezers_mm} mm and can only be handled with tweezers${tweezers.length ? ": " + wlist(tweezers.map((w) => w.n)) : ""}.`);
   if (free.length) o.push(`- ${free.length} free wire${free.length === 1 ? "" : "s"} (${wlist(free.map((w) => w.n))}): they enclose nothing and do not touch another wire, so only the groove and the glue hold them. Load them with tweezers, check them first when you lift the jig, and expect to set some by hand with a dot of glue.`);
   if (detail.length) o.push(`- ${detail.length} wire${detail.length === 1 ? " is" : "s are"} formed on a detail tool instead of the main bending method: ${detail.map((d) => `${W(d.n)} (${d.tool})`).join(", ")}.`);
@@ -228,27 +228,22 @@ export function assemblyGuide(g: GuideInput): string {
   o.push("## Form the art wires", "");
   step("Cut the art wires from the cut list, a little long, and trim each to fit the template at true size (print " + code("previews/template_print.svg") + " at 100 % and check the 50 mm bar with a ruler). Keep the wires wiped clean.");
   const formList = main.map((w) => `${W(w.n)}`);
-  step(`Form the wires in number order, longest first: ${formList.length ? (formList.length > 12 ? `${formList.slice(0, 12).join(", ")} and the rest` : formList.join(", ")) : "none"}. Form the tweezers-only wires last and keep them in a dish so they do not get lost.`);
+  step(`Form the wires in number order${formList.length ? `: ${formList.length > 12 ? `${formList.slice(0, 12).join(", ")} and the rest` : formList.join(", ")}` : ""}. The numbers are the loading order: wires that other wires end against come first, closed loops before open wires, long before short. ${code("manufacturing/build_sheet.html")} draws each wire alone at true size, with its start, its direction, its sharp folds and what each end meets: tick each one when it is formed. Keep the short ones in a dish so they do not get lost.`);
   o.push(`   - A straight wire is held upright only by the walls of its groove and may lean. Bent wires and closed loops stand up on their own.`);
   o.push(`   - A leg shorter than ${SHORT_LEG_MM} mm cannot be held in pliers: bend it over a pin${has("pin") ? " or on the pin jig" : ""}.`);
   if (has("pin")) {
     step(`Using the pin jig: place the ${g.pins} steel pin${g.pins === 1 ? "" : "s"} in their holes (or use the printed pins if your jig has them). Hold one end of the wire against the first pin, bend it round the next pin, and continue along the engraved line. Lift it off and compare it with the line. The pin jig shapes the bends but cannot hold the wire in position; the wire jig does that. The amount the wire springs back varies, so form it slightly past the line and check it.`);
   }
   if (detail.length) {
-    step(`Form these wires on the detail tool instead: ${detail.map((d) => `${W(d.n)} (${d.tool}, ${f1(wires.find((w) => w.n === d.n)!.length_mm)} mm)`).join("; ")}. Check each against the template. Set them aside in a dish: they are loaded into the jig last, in number order, after the other art wires.`);
+    step(`Form these wires on the detail tool instead: ${detail.map((d) => `${W(d.n)} (${d.tool}, ${f1(wires.find((w) => w.n === d.n)!.length_mm)} mm)`).join("; ")}. Check each against the template. Set them aside in a dish until their number comes up.`);
   }
   o.push("");
 
   o.push("## Load the wire jig", "");
-  const loops = main.filter((w) => w.kind === "loop"), frees = main.filter((w) => w.kind === "free"), open = main.filter((w) => w.kind === "open");
-  const fmtW = (w: KitWire) => `${W(w.n)}, ${f1(w.length_mm)} mm${w.length_mm < LIMITS.tweezers_mm ? ", tweezers" : ""}`;
-  step("Load the jig in the order below. The pattern in the jig is mirrored, so left and right swap when you look into it. Every wire must drop to the bottom of its groove and lift out again with tweezers with no resistance.");
+  const first = wires[0], last = wires[wires.length - 1];
+  step(`Load the jig in number order${first ? `, ${W(first.n)} first${last && last !== first ? ` to ${W(last.n)} last` : ""}` : ""}, as shown on the build sheet. The pattern in the jig is mirrored, so left and right swap when you look into it. Every wire must drop to the bottom of its groove and lift out again with tweezers with no resistance.`);
   o.push(`   - First the window frame, then the middle frame. The outer frame goes in last.`);
-  o.push(`   - Then the wires that need nothing else in place: closed loops and free pieces.${loops.length + frees.length ? "" : " (There are none on this card.)"}`);
-  for (const w of [...loops, ...frees]) o.push(`     - ${fmtW(w)} (${w.kind === "loop" ? "closed loop" : "free"})`);
-  o.push("   - Then the open wires, which run between other wires. The longest go in first, because shorter wires butt against them:");
-  for (const w of open) o.push(`     - ${fmtW(w)}`);
-  if (detail.length) o.push("   - Then the wires you formed on the detail tool, in number order, with tweezers.");
+  o.push(`   - Then the art wires in number order. Each wire that ends against another goes in after the wire it ends against, so that wire is already in place. The short wires need tweezers${tweezers.length ? ` (${wlist(tweezers.map((w) => w.n))})` : ""}.`);
   o.push("   - Last, the outer frame. Check that it lies down all the way round with its joint closed. Lay it on the blank you are about to use: it must not hang over the wood on the edges away from the datum corner. If it does, use another blank, or leave the outer frame out and set it by hand after the press.");
   step("Drop-out test: hold a sheet of card over the loaded jig, turn it over, tap twice, and turn it back. Every wire that did not fall onto the card is being gripped by its groove. Re-form that wire until it drops, then reload it.");
   o.push("");

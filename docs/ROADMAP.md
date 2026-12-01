@@ -31,6 +31,7 @@ Milestone: upload outline, edit, export full kit, print fixtures, build a real p
 | A4 Pattern-independent parts prebuilt, with manifest | Done; registration tray identical to V1's reference (volume within 0.002 mm3) |
 | A5 STLs, print guide and assembly guide in the zip; GPL notice | Done |
 | A6 CI builds the demo fixtures, runs `verify.py`, fails if prebuilt parts go stale | Written; not yet run on GitHub |
+| A6b Build sheet, one wire order (loading order), small-loop note | Done (software), from `PRODUCT_REVIEW.md` items 1 and 2. No numbers on the jig (owner: too crowded) |
 | **A7 The owner prints a kit and builds a card** | **Not done. Nothing above is validated until this happens** |
 | A8 Detail formers for small closed loops (`docs/DETAIL_FIXTURES.md`) | Designed; `cad/detail_formers.scad` is untested and unrendered; first step is a 30-minute coupon print |
 

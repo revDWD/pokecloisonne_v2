@@ -182,6 +182,7 @@ describe("editing", () => {
 });
 
 import { boxAspect, defaultBox, dragBox, moveBox, placement } from "./crop";
+import { demoInk } from "../demo";
 import { cutList, kitWires, reportText } from "./kit";
 
 describe("crop geometry", () => {
@@ -208,16 +209,40 @@ describe("crop geometry", () => {
 });
 
 describe("kit", () => {
-  it("numbers the wires longest first and lists every piece", () => {
+  it("numbers the wires in loading order and lists every piece", () => {
     const { design, state } = derive(drawing(), []);
     const wires = kitWires(design, state);
     expect(wires.map((w) => w.n)).toEqual(wires.map((_, i) => i + 1));
-    expect(wires[0].length_mm).toBeGreaterThanOrEqual(wires[wires.length - 1].length_mm);
-    expect(wires[0].kind).toBe("loop");                               // the body outline
+    expect(wires[0].kind).toBe("loop");                               // the body outline: a closed loop, nothing to wait for, longest
+    expect(wires[0].closed).toBe(true);
     expect(wires.filter((w) => w.kind === "free").length).toBe(1);
+    for (const w of wires) { expect(w.points.length).toBeGreaterThan(1); expect(w.closed).toBe(w.kind === "loop"); expect(w.ends === null).toBe(w.closed); }
     const text = cutList("t", wires);
     expect(text).toContain("Outer frame"); expect(text.match(/^  W\d+/gm)!.length).toBe(wires.length);
+    expect(text.match(/^  W(\d+)/gm)!.map((l) => +l.slice(3))).toEqual(wires.map((w) => w.n));     // listed in number order
     expect(text).toMatch(/Window frame\s+166\.0 mm/);
     expect(reportText("t", review(design, state), wires, [])).toContain("Free wires (enclose nothing, will not stand alone) ... 1");
+  });
+  it("never has a wire end against a later-numbered wire, except in a cycle", () => {
+    for (const ops of [[], [{ op: "set_level", level: 0 } as const]]) {
+      const { design, state } = derive(demoInk(940, 720), [...ops]);
+      const wires = kitWires(design, state), byN = new Map(wires.map((w) => [w.n, w]));
+      expect(wires.length).toBeGreaterThan(5);
+      const through = (w: (typeof wires)[number]) => (w.ends ?? []).flatMap((e) => (e.to === "wire" && e.through ? [e.n] : []));
+      const reaches = (from: number, to: number, seen = new Set<number>()): boolean => through(byN.get(from)!).some((m) => m === to || (!seen.has(m) && seen.add(m) && reaches(m, to, seen)));
+      let ends = 0;
+      for (const w of wires) for (const e of w.ends ?? []) {
+        if (e.to !== "wire") continue;
+        ends++;
+        expect(byN.has(e.n)).toBe(true);                                  // can only butt against a wire that exists
+        expect(e.n).not.toBe(w.n);
+        if (e.n > w.n) {                                                  // a later wire: only if it also ends against this one (a cycle) or just touches ends
+          const back = byN.get(e.n)!.ends!.some((x) => x.to === "wire" && x.n === w.n) || reaches(e.n, w.n);
+          expect(back).toBe(true);
+        }
+        if (e.through && e.n > w.n) expect(reaches(e.n, w.n)).toBe(true);
+      }
+      expect(ends).toBeGreaterThan(0);
+    }
   });
 });

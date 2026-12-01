@@ -5,7 +5,8 @@ import type { KitWire } from "./kit";
 import type { Review } from "./review";
 
 const review = (over: Partial<Review> = {}): Review => ({ wires: 6, wire_mm: 100, cells: 5, free: 0, issues: [], flagged: new Set(), corners: 0, ...over });
-const wire = (n: number, length_mm: number, kind: KitWire["kind"]): KitWire => ({ n, length_mm, kind, at: [1, 1], walls: [] });
+const wire = (n: number, length_mm: number, kind: KitWire["kind"]): KitWire =>
+  ({ n, length_mm, kind, at: [1, 1], walls: [], points: [[0, 0], [length_mm, 0]], closed: false, ends: kind === "loop" ? null : [{ to: "free" }, { to: "free" }], folds: 0, small_loop: null });
 
 const fixtures = [
   { file: "tolerance_coupon.stl", what: "slot-clearance test print", prebuilt: true, included: true },
@@ -65,18 +66,22 @@ describe("pattern callouts", () => {
     const g = base({ wires: [wire(1, 40, "open"), wire(2, 8, "free")] });
     expect(assemblyGuide(g)).toContain("1 free wire (W2)");
   });
-  it("moves detail-tool wires out of the main jig loading list", () => {
+  it("forms and loads in the same number order, with the logic said once", () => {
+    const md = assemblyGuide(base());
+    expect(section(md, "Form the art wires")).toContain("in number order");
+    const load = section(md, "Load the wire jig");
+    expect(load).toContain("in number order, W1 first to W6 last");
+    expect(load).toContain("after the wire it ends against");
+    expect(load).not.toMatch(/longest go in first|closed loops and free pieces/);     // no second ordering
+    expect(md).toContain("build_sheet.html");
+  });
+  it("keeps detail-tool wires in the one order", () => {
     const g = base({ detail: [{ n: 5, tool: "round-nose pliers" }, { n: 6, tool: "round-nose pliers" }] });
     const md = assemblyGuide(g);
     const detailStep = md.split("\n").find((l) => /^\d+\. Form these wires on the detail tool/.test(l))!;
-    expect(detailStep).toContain("W5");
-    expect(detailStep).toContain("W6");
-    const load = section(md, "Load the wire jig");
-    expect(load).not.toMatch(/W5\b/);
-    expect(load).not.toMatch(/W6\b/);
-    expect(load).toMatch(/W4\b/);
-    const plain = section(assemblyGuide(base()), "Load the wire jig");
-    expect(plain).toMatch(/W5\b/);
+    expect(detailStep).toContain("W5"); expect(detailStep).toContain("W6");
+    expect(detailStep).toContain("until their number comes up");
+    expect(section(md, "Load the wire jig")).toContain("W1 first to W6 last");
   });
   it("lists review issues before cutting wire only when there are some", () => {
     expect(assemblyGuide(base())).not.toContain("before you cut any wire");

@@ -1,5 +1,6 @@
 import { CARD, cardSvg } from "./core/card";
 import { boxAspect, defaultBox, dragBox, moveBox, placement, type Box } from "./core/crop";
+import { buildSheet } from "./core/sheet";
 import { annotations, cutList, kitReadme, kitWires, reportText } from "./core/kit";
 import { toolingGate } from "./core/gate";
 import { assemblyGuide, printGuide } from "./core/guide";
@@ -219,7 +220,7 @@ function buildWalls(design: Design) {
   $<HTMLInputElement>("detail").max = String(stops.length - 1);
 }
 
-const SYMBOL: Record<string, string> = { small_cell: "S", narrow_cell: "N", short_wire: "T", dangling: "?", free_wire: "F", tight_bend: "B", crossing: "X", tooling: "G" };
+const SYMBOL: Record<string, string> = { small_cell: "S", narrow_cell: "N", short_wire: "T", dangling: "?", free_wire: "F", tight_bend: "B", crossing: "X", small_loop: "L", tooling: "G" };
 
 function render() {
   if (!project) return;
@@ -283,7 +284,7 @@ function render() {
   if (mergeFirst) mg.append(el("circle", { cx: mergeFirst[0], cy: mergeFirst[1], r: 0.9, class: "mark pick" }));
   rv.issues.forEach((is) => {
     const li = Object.assign(document.createElement("li"), { textContent: is.message });
-    if (is.kind === "free_wire") li.className = "info";
+    if (is.kind === "free_wire" || is.kind === "small_loop") li.className = "info";
     if (is.kind !== "short_wire" && is.kind !== "dangling") {
       const c = el("circle", { cx: is.at[0], cy: is.at[1], r: 0.8, class: "mark" });
       const t = el("title", {}); t.textContent = is.message;
@@ -296,7 +297,7 @@ function render() {
   });
   const grouped = list.length > 12 ? [...list.slice(0, 12), Object.assign(document.createElement("li"), { className: "info", textContent: `and ${list.length - 12} more (all are in the kit's report)` })] : list;
   $("issues").replaceChildren(...grouped);
-  const todo = rv.issues.filter((i) => i.kind !== "free_wire").length;
+  const todo = rv.issues.filter((i) => i.kind !== "free_wire" && i.kind !== "small_loop").length;
   $("reviewbtn").textContent = `Manufacturability review${todo ? ` (${todo} to check)` : " (nothing flagged)"}`;
   $("reviewbtn").setAttribute("aria-pressed", String(reviewing));
   $("reviewpanel").hidden = !reviewing;
@@ -493,6 +494,7 @@ $("kit").addEventListener("click", async () => {
       "previews/master_pattern.svg": strToU8(cardSvg(design, state, undefined, annotations(wires, false))),
       "previews/template_print.svg": strToU8(cardSvg(design, state, undefined, annotations(wires, true))),
       "previews/preview.png": await svgToPng(cardSvg(design, state, fills), CARD.w + 4, CARD.h + 4, 20),
+      "manufacturing/build_sheet.html": strToU8(buildSheet(name, date, wires, design, state)),
       "manufacturing/cut_list.txt": strToU8(cutList(name, wires)),
       "manufacturing/report.txt": strToU8(reportText(name, rv, wires, [...ingestWarnings.map((w) => w.message), ...warn, ...(stlNote ? [stlNote] : [])])),
       "manufacturing/assembly_guide.md": strToU8(assemblyGuide(guideIn)),

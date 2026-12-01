@@ -39,6 +39,8 @@ Everything runs in the browser. Nothing is uploaded and there is no backend.
 | Manufacturability review (off by default, one button): small cell, narrow cell, short wire, free wire, wire that separates nothing | Works; every limit is an assumption from V1, not bench-tested |
 | Export manufacturing kit (.zip): master pattern, print template, preview, cut list, report, print guide, assembly guide, `pattern_data.scad`, project | Works |
 | 3D-printable fixtures in the kit: wire jig, frame mandrels, pin jig, transfer stamp built in the browser for the pattern (about a minute); registration tray, tolerance coupon, press block, glue spreader, transfer coupon prebuilt | Works in Chromium; all STLs watertight. **Never printed from V2** |
+| Build sheet in the kit (`manufacturing/build_sheet.html`): enlarged wire map with numbers beside the wires, one true-size row per wire with cut length and what each end meets, a notes block for the bench. Wires are numbered once, in the order they are loaded into the jig, everywhere | Works; prints at true size (50 mm bar measured in Chromium) |
+| Small-loop note in the review (information only, never blocks) | Works; threshold assumed |
 | Tooling check: places where wires cross or two grooves are too close to print are reported and marked G in the review; the jig is always made | Works; thresholds assumed |
 | Project file, autosave, resume | Works |
 | Cloisonné styling pass | Experimental checkbox |
