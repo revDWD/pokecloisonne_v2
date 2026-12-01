@@ -451,10 +451,16 @@ $("kit").addEventListener("click", async () => {
     const fills = (() => { const v = view; view = "pattern"; render(); const url = $<HTMLCanvasElement>("fill").toDataURL(); view = v; render(); return url; })();
     const gate = toolingGate(design, state), pd = patternData(design, state, name);
     const blocking = gate.issues.filter((i) => i.blocking);
+    if (!rv.wires) { status("There are no wires in the pattern yet, so there is nothing to make. Move the detail slider to the right or tap some dashed lines."); btn.disabled = false; return; }
     const wantStl = $<HTMLInputElement>("withstl").checked;
     const stl: Record<string, Uint8Array> = {};
     const fixtures: { file: string; what: string; prebuilt: boolean; included: boolean }[] = [];
     let stlNote = "";
+    // said in the README and the report whether or not the fixtures are in this export
+    if (blocking.length) {
+      const close = blocking.filter((i) => i.code === "groove_too_close" || i.code === "frame_clash").length, cross = blocking.length - close;
+      stlNote += `Check before printing the wire jig: ${close ? `${close} place${close === 1 ? "" : "s"} where two wires are so close that the wall between their grooves will be too thin to print (the grooves will merge there)` : ""}${close && cross ? ", and " : ""}${cross ? `${cross} place${cross === 1 ? "" : "s"} where wires cross` : ""}. They are marked G or X in the Manufacturability review. `;
+    }
     if (wantStl) {
       // parts that are the same for every card were built once and ship with the site
       try {
@@ -470,10 +476,7 @@ $("kit").addEventListener("click", async () => {
       } else {
         // The wire jig is the most useful thing in the kit, so it is always made. Places where
         // its walls are too thin to print are reported, never a reason to leave it out.
-        if (blocking.length) {
-          const close = blocking.filter((i) => i.code === "groove_too_close" || i.code === "frame_clash").length, cross = blocking.length - close;
-          stlNote += `Check before printing: ${close ? `${close} place${close === 1 ? "" : "s"} where two wires are so close that the wall between their grooves will be too thin to print (the grooves will merge there)` : ""}${close && cross ? ", and " : ""}${cross ? `${cross} place${cross === 1 ? "" : "s"} where wires cross` : ""}. They are marked G or X in the Manufacturability review. `;
-        }
+
         kitAbort = new AbortController();
         $("kitcancel").hidden = false;
         const built = await buildFixtures(patternDataScad(design, state, name), {
