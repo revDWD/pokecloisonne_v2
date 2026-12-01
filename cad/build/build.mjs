@@ -8,6 +8,7 @@
 // --manifest F       also write a manifest (name, what, bytes, triangles, bbox, sha256, wasm) for the built parts
 // --check-manifest F build the parts listed in F with CGAL and fail if any sha256 differs (stale prebuilt files)
 import fs from 'fs'; import path from 'path'; import crypto from 'crypto';
+import { fileURLToPath, pathToFileURL } from 'url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CAD = path.resolve(here, '..');
 
