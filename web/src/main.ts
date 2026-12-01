@@ -1,238 +1,365 @@
-import { cellGroups, groupInfo, History, isWire, levelStops, replay, stats, validate, type Design, type Op } from "./core/graph";
+import { CARD, cardSvg } from "./core/card";
+import { cellAt, cellGroups, groupInfo, History, isWire, levelStops, wallAt, type Design, type Op, type Pt } from "./core/graph";
+import { review, type Review } from "./core/review";
+import { derive, deserialize, serialize, type Project } from "./core/session";
+import { demoInk } from "./demo";
+import { suggestGaps, type Gap } from "./engine/gaps";
+import { inkFromRGBA, quality, type Warning } from "./engine/ingest";
+import { simplify } from "./engine/arcs";
+import { WINDOW_MM } from "./engine/outline";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const SVG = "http://www.w3.org/2000/svg";
-type View = "filled" | "wires" | "original";
+const WORK: [number, number] = [940, 720];                      // 20 px per mm in the 47 x 36 mm window
+const ASPECT = WINDOW_MM[0] / WINDOW_MM[1];
+const AUTOSAVE = "pokecloisonne:last";
+type View = "pattern" | "wires" | "card" | "original";
+type Tool = "tap" | "draw" | "merge" | "paint";
 
-let design: Design | null = null;
-let labels: Uint8ClampedArray | null = null;     // one label per pixel of the label map
-let original: ImageBitmap | null = null;         // the uploaded picture, if we have it
+let project: Project | null = null;
+let ingestWarnings: Warning[] = [];
+let originalCrop: HTMLCanvasElement | null = null;              // the selection as uploaded; not saved
+let view: View = "pattern", tool: Tool = "tap";
 let stops: number[] = [];
-let view: View = "filled";
+let mergeFirst: Pt | null = null;
+let builtFor: Design | null = null, gaps: Gap[] = [];
 const history = new History();
-
 const status = (t: string) => { $("status").textContent = t; };
+const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>) => {
+  const e = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+  return e;
+};
 
-// ---- step 2: the user marks the illustration -------------------------------------
-let pending: File | null = null;
+// ---- step 1 and 2: choose a picture, mark the illustration ---------------------------
+let picture: HTMLImageElement | null = null, vector = false;
 let box: [number, number, number, number] = [0, 0, 1, 1];      // fractions of the picture
 
+function resetBox() {
+  const pw = picture!.naturalWidth || 1000, ph = picture!.naturalHeight || 1000;
+  let bw = 0.9, bh = (bw * pw) / ASPECT / ph;
+  if (bh > 0.9) { bh = 0.9; bw = (bh * ph * ASPECT) / pw; }
+  box = [(1 - bw) / 2, (1 - bh) / 2, (1 + bw) / 2, (1 + bh) / 2];
+}
+
 function drawCrop() {
-  const c = $<HTMLCanvasElement>("cropcanvas");
-  const g = c.getContext("2d")!;
-  g.drawImage(original!, 0, 0, c.width, c.height);
+  const c = $<HTMLCanvasElement>("cropcanvas"), g = c.getContext("2d")!;
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(picture!, 0, 0, c.width, c.height);
   const [x0, y0, x1, y1] = box.map((v, i) => v * (i % 2 ? c.height : c.width));
   g.fillStyle = "rgba(0,0,0,.45)";
   g.beginPath(); g.rect(0, 0, c.width, c.height); g.rect(x0, y0, x1 - x0, y1 - y0); g.fill("evenodd");
   g.strokeStyle = "#e3b341"; g.lineWidth = Math.max(2, c.width / 300); g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  const q = quality((box[2] - box[0]) * (picture!.naturalWidth || 0), vector);
+  const out = $("quality");
+  out.textContent = q.message; out.className = q.level === "ok" ? "ok" : "bad";
+  $<HTMLButtonElement>("analyse").disabled = q.level === "block";
 }
 
 async function chooseFile(file: File) {
-  try { original = await createImageBitmap(file); } catch { status("That file is not a picture this browser can read."); return; }
-  pending = file;
-  const c = $<HTMLCanvasElement>("cropcanvas");
-  const s = Math.min(1, 1200 / original.width);
-  c.width = Math.round(original.width * s); c.height = Math.round(original.height * s);
-  box = [0, 0, 1, 1];
+  const img = new Image();
+  img.src = URL.createObjectURL(file);
+  try { await img.decode(); } catch { status("That file is not a picture this browser can read."); return; }
+  picture = img;
+  vector = file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
+  const pw = img.naturalWidth || 1000, ph = img.naturalHeight || 1000;
+  const c = $<HTMLCanvasElement>("cropcanvas"), s = Math.min(1, 1200 / pw);
+  c.width = Math.round(pw * s); c.height = Math.round(ph * s);
+  resetBox();
   $("editor").hidden = true; $("crop").hidden = false;
   status("");
   drawCrop();
+  pendingName = file.name.replace(/\.[^.]+$/, "");
 }
+let pendingName = "project";
 
 {
   const c = $<HTMLCanvasElement>("cropcanvas");
-  let start: [number, number] | null = null;
-  const at = (e: PointerEvent): [number, number] => {
+  let start: Pt | null = null;
+  const at = (e: PointerEvent): Pt => {
     const r = c.getBoundingClientRect();
     return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))];
   };
   c.addEventListener("pointerdown", (e) => { start = at(e); c.setPointerCapture(e.pointerId); });
   c.addEventListener("pointermove", (e) => {
-    if (!start) return;
-    const p = at(e);
-    box = [Math.min(start[0], p[0]), Math.min(start[1], p[1]), Math.max(start[0], p[0]), Math.max(start[1], p[1])];
+    if (!start || !picture) return;
+    const p = at(e), pw = picture.naturalWidth || 1000, ph = picture.naturalHeight || 1000;
+    // the width follows the pointer; the height follows the art window's shape
+    let bw = Math.abs(p[0] - start[0]), bh = (bw * pw) / ASPECT / ph;
+    const roomY = p[1] >= start[1] ? 1 - start[1] : start[1];
+    if (bh > roomY) { bh = roomY; bw = (bh * ph * ASPECT) / pw; }
+    const x0 = p[0] >= start[0] ? start[0] : start[0] - bw, y0 = p[1] >= start[1] ? start[1] : start[1] - bh;
+    box = [x0, y0, x0 + bw, y0 + bh];
     drawCrop();
   });
   c.addEventListener("pointerup", () => {
     start = null;
-    if (box[2] - box[0] < 0.03 || box[3] - box[1] < 0.03) { box = [0, 0, 1, 1]; drawCrop(); }   // a stray tap
+    if (box[2] - box[0] < 0.03) { resetBox(); drawCrop(); }          // a stray tap
   });
 }
 
-async function interpretFile(file: File) {
-  status("Reading the drawing…");
-  const body = new FormData();
-  body.append("image", file);
-  body.append("mode", $<HTMLSelectElement>("mode").value);
-  body.append("layout", "art");
-  body.append("art_box", box.map((v) => v.toFixed(5)).join(","));
-  try {
-    const r = await fetch("/api/interpret", { method: "POST", body });
-    if (!r.ok) throw new Error((await r.json().catch(() => null))?.detail ?? `engine answered ${r.status}`);
-    await load(await r.json(), []);
-    $("crop").hidden = true;
-    status("");
-  } catch (e) {
-    status(`Could not make a pattern from that picture: ${(e as Error).message}. Is the engine running?`);
-  }
-}
-
-async function load(d: Design, ops: Op[]) {
-  validate(d, ops);
-  design = d;
-  history.reset(ops);
-  const img = new Image();
-  img.src = "data:image/png;base64," + d.label_map.png_base64;
-  await img.decode();
-  const c = new OffscreenCanvas(d.label_map.width, d.label_map.height);
+function makePattern() {
+  if (!picture) return;
+  const pw = picture.naturalWidth || 1000, ph = picture.naturalHeight || 1000;
+  const c = document.createElement("canvas");
+  [c.width, c.height] = WORK;
   const g = c.getContext("2d", { willReadFrequently: true })!;
-  g.drawImage(img, 0, 0);
-  const rgba = g.getImageData(0, 0, c.width, c.height).data;
-  labels = new Uint8ClampedArray(c.width * c.height);
-  for (let i = 0; i < labels.length; i++) labels[i] = rgba[i * 4];
-  stops = levelStops(d);
-  const slider = $<HTMLInputElement>("detail");
-  slider.max = String(stops.length - 1);
-  buildWalls();
-  $("editor").hidden = false;
-  $("warnings").replaceChildren(...d.warnings.map((w) => Object.assign(document.createElement("li"), { textContent: w.message })));
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  g.imageSmoothingQuality = "high";
+  g.drawImage(picture, box[0] * pw, box[1] * ph, (box[2] - box[0]) * pw, (box[3] - box[1]) * ph, 0, 0, c.width, c.height);
+  const { ink, warnings } = inkFromRGBA(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+  const q = quality((box[2] - box[0]) * (picture.naturalWidth || 0), vector);
+  ingestWarnings = q.level === "warn" ? [{ code: "low_resolution", message: q.message }, ...warnings] : warnings;
+  originalCrop = c;
+  open({ format: "pokecloisonne-project/0.3", name: pendingName, ink, ops: [] });
+}
+
+function open(p: Project) {
+  try {
+    derive(p.ink, p.ops);                                          // fails early on an empty drawing
+  } catch (e) { status(`Could not make a pattern: ${(e as Error).message}.`); return; }
+  project = p;
+  history.reset(p.ops);
+  mergeFirst = null; builtFor = null;
+  $("crop").hidden = true; $("editor").hidden = false;
+  status("");
   render();
 }
 
-function buildWalls() {
-  const d = design!;
+// ---- the editor ----------------------------------------------------------------------
+const cssColor = (() => {
+  const g = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!, memo = new Map<string, number[]>();
+  return (c: string): number[] => {
+    let v = memo.get(c);
+    if (!v) { g.clearRect(0, 0, 1, 1); g.fillStyle = "#000"; g.fillStyle = c; g.fillRect(0, 0, 1, 1); v = [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)]; memo.set(c, v); }
+    return v;
+  };
+})();
+
+function push(o: Op) { history.push(o); render(); }
+
+function mmOf(e: PointerEvent | MouseEvent): Pt {
+  const r = $("walls").getBoundingClientRect(), d = builtFor!;
+  return [((e.clientX - r.left) / r.width) * d.window_mm[0], ((e.clientY - r.top) / r.height) * d.window_mm[1]];
+}
+
+function toggleWall(id: string) {
+  const { design, state } = derive(project!.ink, history.ops);
+  const w = design.walls.find((x) => x.id === id)!;
+  const at = w.points[w.points.length >> 1], want = !isWire(w, state);
+  if (wallAt(design, at)?.id !== id) return;                       // should not happen: the midpoint is on the wall
+  push(state.overrides.has(id) && want === w.level > state.level ? { op: "reset_wall", at } : { op: "set_wall", at, wire: want });
+}
+
+function buildWalls(design: Design) {
   const svg = $("walls") as unknown as SVGSVGElement;
-  svg.setAttribute("viewBox", `0 0 ${d.window_mm[0]} ${d.window_mm[1]}`);
+  svg.setAttribute("viewBox", `0 0 ${design.window_mm[0]} ${design.window_mm[1]}`);
   svg.setAttribute("preserveAspectRatio", "none");
-  svg.replaceChildren();
-  for (const w of d.walls) {
-    const pts = w.points.map((p) => p.join(",")).join(" ");
-    for (const cls of ["hit", "wall"]) {
-      const el = document.createElementNS(SVG, "polyline");
-      el.setAttribute("points", pts);
-      el.setAttribute("class", cls);
-      el.dataset.wall = w.id;
-      if (cls === "hit") {
-        el.setAttribute("tabindex", "0");
-        el.setAttribute("role", "button");
-        el.addEventListener("click", () => toggle(w.id));
-        el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(w.id); } });
-      }
-      svg.append(el);
-    }
+  const g = el("g", { id: "wallg" });
+  for (const w of design.walls) {
+    const pts = w.points.map((p) => p[0].toFixed(3) + "," + p[1].toFixed(3)).join(" ");
+    const hit = el("polyline", { points: pts, class: "hit", tabindex: 0, role: "button" });
+    hit.dataset.wall = w.id;
+    hit.addEventListener("click", () => toggleWall(w.id));
+    hit.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleWall(w.id); } });
+    const line = el("polyline", { points: pts, class: "wall" });
+    line.dataset.wall = w.id;
+    g.append(hit, line);
   }
+  svg.replaceChildren(g, el("g", { id: "gapg" }), el("g", { id: "markg" }), el("polyline", { id: "draft", class: "draft", points: "" }));
+  builtFor = design;
+  gaps = suggestGaps(derive(project!.ink, history.ops).ink);
+  stops = levelStops(design);
+  $<HTMLInputElement>("detail").max = String(stops.length - 1);
 }
 
-function toggle(id: string) {
-  const d = design!;
-  const s = replay(d, history.ops);
-  const w = d.walls.find((x) => x.id === id)!;
-  const want = !isWire(w, s);
-  // tapping back to what the slider would give removes the pin instead of stacking another
-  history.push(s.overrides.has(id) && want === w.level > s.level ? { op: "reset_wall", wall: id } : { op: "set_wall", wall: id, wire: want });
-  render();
-}
+const SYMBOL: Record<string, string> = { small_cell: "S", narrow_cell: "N", short_wire: "T", dangling: "?", free_wire: "F" };
 
 function render() {
-  const d = design!;
-  const s = replay(d, history.ops);
-  const groups = cellGroups(d, s);
-  const info = groupInfo(d, groups);
-  const st = stats(d, s);
+  if (!project) return;
+  const { design, state } = derive(project.ink, history.ops);
+  if (builtFor !== design) buildWalls(design);
+  const groups = cellGroups(design, state), info = groupInfo(design, groups, state), rv: Review = review(design, state);
+  const { width, height, labels } = design.label_map;
 
-  // fills: recolour the label map by cell group (a wall that is off joins its two cells)
-  const { width, height } = d.label_map;
+  // fills: recolour the label map by colour cell
   const canvas = $<HTMLCanvasElement>("fill");
   canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext("2d")!;
-  if (view === "original" && original) {
-    const [fx0, fy0, fx1, fy1] = d.source.art_box;      // fractions: the engine may have downscaled the upload
-    const W = original.width, H = original.height;
-    ctx.drawImage(original, fx0 * W, fy0 * H, (fx1 - fx0) * W, (fy1 - fy0) * H, 0, 0, width, height);
-  } else {
-    const lut = new Uint8ClampedArray(256 * 3).fill(view === "wires" ? 245 : 128);
-    if (view !== "wires") for (const c of d.cells) lut.set(info.get(groups.get(c.id)!)!.rgb, c.id * 3);
+  if (view === "original" && originalCrop) ctx.drawImage(originalCrop, 0, 0, width, height);
+  else {
+    const lut = new Uint8ClampedArray((design.cells.length + 1) * 3).fill(250);
+    if (view !== "wires" && view !== "original")
+      for (const c of design.cells) lut.set(cssColor(info.get(groups.get(c.id)!)!.color), c.id * 3);
     const out = ctx.createImageData(width, height);
-    for (let i = 0, L = labels!; i < L.length; i++) {
-      const k = L[i] * 3;
+    for (let i = 0; i < labels.length; i++) {
+      const k = labels[i] * 3;
       out.data[i * 4] = lut[k]; out.data[i * 4 + 1] = lut[k + 1]; out.data[i * 4 + 2] = lut[k + 2]; out.data[i * 4 + 3] = 255;
     }
     ctx.putImageData(out, 0, 0);
   }
 
-  const flagged = new Set([...st.short_wires, ...st.dangling]);
-  const byId = new Map(d.walls.map((w) => [w.id, w]));
-  for (const el of $("walls").children as HTMLCollectionOf<SVGElement>) {
-    const id = el.dataset.wall!;
-    const wire = isWire(byId.get(id)!, s);
-    if (el.classList.contains("hit")) {
-      el.classList.toggle("g", !wire);
-      el.setAttribute("aria-label", `${id}: ${wire ? "wire, press to remove" : "suggested line, press to make it a wire"}`);
-    } else {
-      el.setAttribute("class", `wall ${wire ? "wire" : "ghost"}${s.overrides.has(id) ? " pinned" : ""}${wire && flagged.has(id) ? " flag" : ""}`);
-    }
+  const svg = $("walls");
+  const byId = new Map(design.walls.map((w) => [w.id, w]));
+  for (const e of $("wallg").children as HTMLCollectionOf<SVGElement>) {
+    const id = e.dataset.wall!, w = byId.get(id)!, wire = isWire(w, state);
+    if (e.classList.contains("hit")) {
+      e.classList.toggle("g", !wire);
+      e.setAttribute("aria-label", `${w.free ? "free line" : "line"} ${id}: ${wire ? "wire, press to remove" : "removed, press to make it a wire"}`);
+    } else e.setAttribute("class", `wall ${wire ? "wire" : "ghost"}${w.free ? " free" : ""}${state.overrides.has(id) ? " pinned" : ""}${wire && rv.flagged.has(id) ? " flag" : ""}`);
   }
-  $("walls").classList.toggle("noghosts", !$<HTMLInputElement>("ghosts").checked);
+  svg.setAttribute("class", `tool-${tool}${$<HTMLInputElement>("ghosts").checked ? "" : " noghosts"}`);
 
-  // slider position = number of stops below the current level, mirrored so right = more detail
-  const idx = stops.findIndex((v) => v >= s.level);
+  // gap suggestions
+  const gg = $("gapg");
+  gg.replaceChildren();
+  gaps.forEach((gp) => {
+    const line = el("line", { x1: gp.from[0], y1: gp.from[1], x2: gp.to[0], y2: gp.to[1], class: "gap" });
+    const dot = el("circle", { cx: (gp.from[0] + gp.to[0]) / 2, cy: (gp.from[1] + gp.to[1]) / 2, r: 0.7, class: "gapdot", tabindex: 0, role: "button" });
+    dot.setAttribute("aria-label", `gap of ${gp.length_mm.toFixed(1)} mm, press to close it`);
+    const close = () => push({ op: "add_stroke", points: [gp.from, gp.to] });
+    for (const x of [line, dot]) x.addEventListener("click", close);
+    dot.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); close(); } });
+    const t = el("title", {}); t.textContent = `Gap of ${gp.length_mm.toFixed(1)} mm: click to close it`;
+    dot.append(t);
+    gg.append(line, dot);
+  });
+  $("gapbox").hidden = gaps.length === 0;
+  $("gapcount").textContent = `${gaps.length} gap${gaps.length === 1 ? "" : "s"} found (green)`;
+
+  // problems, on the canvas and in the list
+  const mg = $("markg"), list: HTMLElement[] = [];
+  mg.replaceChildren();
+  if (mergeFirst) mg.append(el("circle", { cx: mergeFirst[0], cy: mergeFirst[1], r: 0.9, class: "mark pick" }));
+  rv.issues.forEach((is) => {
+    const li = Object.assign(document.createElement("li"), { textContent: is.message });
+    if (is.kind === "free_wire") li.className = "info";
+    if (is.kind === "small_cell" || is.kind === "narrow_cell" || is.kind === "free_wire") {
+      const c = el("circle", { cx: is.at[0], cy: is.at[1], r: 1.1, class: "mark" });
+      const t = el("title", {}); t.textContent = is.message;
+      c.append(t);
+      const tx = el("text", { x: is.at[0], y: is.at[1], class: "marktext" }); tx.textContent = SYMBOL[is.kind];
+      mg.append(c, tx);
+    }
+    li.addEventListener("click", () => { mg.append(el("circle", { cx: is.at[0], cy: is.at[1], r: 2.2, class: "mark pick", opacity: 0.5 })); });
+    list.push(li);
+  });
+  const grouped = list.length > 8 ? [...list.slice(0, 8), Object.assign(document.createElement("li"), { className: "info", textContent: `and ${list.length - 8} more` })] : list;
+  $("issues").replaceChildren(...grouped);
+  const warn = [...ingestWarnings.map((w) => w.message), ...(state.unresolved ? [`${state.unresolved} earlier edit(s) no longer match a line and were skipped`] : [])];
+  $("warnings").replaceChildren(...warn.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
+
+  // whole-card view
+  const card = $("card"), isCard = view === "card";
+  card.toggleAttribute("hidden", !isCard); canvas.hidden = isCard; svg.toggleAttribute("hidden", isCard);
+  $("stage").classList.toggle("cardview", isCard);
+  if (isCard) {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = cardSvg(design, state, canvas.toDataURL());
+    const inner = tmp.firstElementChild!;
+    card.setAttribute("viewBox", inner.getAttribute("viewBox")!);
+    card.replaceChildren(...inner.children);
+  }
+
+  const idx = stops.findIndex((v) => v >= state.level - 1e-9);
   $<HTMLInputElement>("detail").value = String(stops.length - 1 - (idx < 0 ? stops.length - 1 : idx));
+  const pins = history.ops.filter((o) => o.op !== "set_level").length;
   $("stats").innerHTML =
-    `<dt>Wires</dt><dd>${st.wires}</dd><dt>Wire length</dt><dd>${st.wire_mm.toFixed(0)} mm</dd>` +
-    `<dt>Cells</dt><dd>${st.cells}</dd><dt>Free strokes</dt><dd>${st.free}</dd><dt>Your changes</dt><dd>${s.overrides.size}</dd>`;
-  const issues: string[] = [];
-  if (st.small_cells.length) issues.push(`${st.small_cells.length} cell(s) under 3 mm² may be too small to fill`);
-  if (st.short_wires.length) issues.push(`${st.short_count} wire(s) under 5 mm need tweezers (red)`);
-  if (st.dangling.length) issues.push(`${st.dangling.length} wire(s) separate nothing (red): the cells on both sides are joined elsewhere`);
-  $("issues").replaceChildren(...issues.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
+    `<dt>Wires in the art</dt><dd>${rv.wires}</dd><dt>Wire length</dt><dd>${rv.wire_mm.toFixed(0)} mm</dd>` +
+    `<dt>Cells to fill</dt><dd>${rv.cells}</dd><dt>Free wires</dt><dd>${rv.free}</dd><dt>Your edits</dt><dd>${pins}</dd>`;
+  $("hint").textContent = isCard ? `Front of the card at true proportions: ${CARD.w} × ${CARD.h} mm blank, three frame wires, art window ${CARD.window.w} × ${CARD.window.h} mm. Wire drawn at its real ${CARD.wire} mm.`
+    : tool === "tap" ? "Tap a solid line to remove that wire. Tap a dashed line to bring it back."
+    : tool === "draw" ? "Drag to draw a wire. End it on another line to close a gap or split a cell."
+    : tool === "merge" ? (mergeFirst ? "Now tap the neighbouring cell to join." : "Tap a cell, then a neighbouring cell, to remove the wires between them.")
+    : "Tap a cell to colour it with the chosen colour.";
   $<HTMLButtonElement>("undo").disabled = !history.canUndo;
   $<HTMLButtonElement>("redo").disabled = !history.canRedo;
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-view]")) b.setAttribute("aria-pressed", String(b.dataset.view === view));
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-tool]")) b.setAttribute("aria-pressed", String(b.dataset.tool === tool));
+  project.ops = history.ops;
+  try { localStorage.setItem(AUTOSAVE, serialize(project)); } catch { /* storage full or unavailable: the Save button still works */ }
 }
 
-$<HTMLInputElement>("file").addEventListener("change", (e) => {
-  const f = (e.target as HTMLInputElement).files?.[0];
-  if (f) void chooseFile(f);
-});
-$("analyse").addEventListener("click", () => { if (pending) void interpretFile(pending); });
-$("whole").addEventListener("click", () => { box = [0, 0, 1, 1]; drawCrop(); });
-$("demo").addEventListener("click", async () => {
-  original = await createImageBitmap(await (await fetch("/demo/blob_creature.png")).blob());
-  await load(await (await fetch("/demo/design.json")).json(), []);
-  $("crop").hidden = true;
-});
+// drawing, merging and colouring happen on the overlay itself
+{
+  const svg = $("walls");
+  let draft: Pt[] | null = null;
+  svg.addEventListener("pointerdown", (e) => {
+    if (!builtFor || tool === "tap") return;
+    const p = mmOf(e);
+    if (tool === "draw") { draft = [p]; svg.setPointerCapture(e.pointerId); }
+    else if (tool === "paint") push({ op: "set_color", at: p, color: $<HTMLInputElement>("color").value });
+    else if (tool === "merge") {
+      if (!cellAt(builtFor, p)) return;
+      if (!mergeFirst) { mergeFirst = p; render(); }
+      else { const a = mergeFirst; mergeFirst = null; push({ op: "merge", a, b: p }); }
+    }
+  });
+  svg.addEventListener("pointermove", (e) => {
+    if (!draft) return;
+    draft.push(mmOf(e));
+    $("draft").setAttribute("points", draft.map((p) => p.join(",")).join(" "));
+  });
+  svg.addEventListener("pointerup", () => {
+    if (!draft) return;
+    const pts = simplify(draft, 0.15);
+    draft = null;
+    $("draft").setAttribute("points", "");
+    const len = pts.reduce((t, p, i) => (i ? t + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
+    if (len >= 0.8) push({ op: "add_stroke", points: snapEnds(pts) });
+  });
+}
+
+/** Carry each end of a drawn stroke straight on, up to 1.5 mm, until it meets a line or the
+ *  frame, so a stroke that stops just short still closes. */
+function snapEnds(pts: Pt[]): Pt[] {
+  const { ink } = derive(project!.ink, history.ops), mm = ink.mm_per_px, out = pts.map((p): Pt => [p[0], p[1]]);
+  const isInk = (x: number, y: number) => { const ix = Math.round(x / mm), iy = Math.round(y / mm); return ix < 0 || iy < 0 || ix >= ink.width || iy >= ink.height || ink.data[iy * ink.width + ix] === 1; };
+  for (const [end, prev] of [[0, 1], [out.length - 1, out.length - 2]]) {
+    const [x, y] = out[end], dx = x - out[prev][0], dy = y - out[prev][1], d = Math.hypot(dx, dy) || 1;
+    if (isInk(x, y)) continue;
+    for (let t = 0.05; t <= 1.5; t += 0.05)
+      if (isInk(x + (dx / d) * t, y + (dy / d) * t)) { out[end] = [x + (dx / d) * (t + 0.1), y + (dy / d) * (t + 0.1)]; break; }
+  }
+  return out;
+}
+
+// ---- wiring --------------------------------------------------------------------------
+$<HTMLInputElement>("file").addEventListener("change", (e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void chooseFile(f); });
+$("analyse").addEventListener("click", makePattern);
+$("recentre").addEventListener("click", () => { resetBox(); drawCrop(); });
+$("demo").addEventListener("click", () => { ingestWarnings = []; originalCrop = null; open({ format: "pokecloisonne-project/0.3", name: "demo", ink: demoInk(...WORK), ops: [] }); });
 $<HTMLInputElement>("open").addEventListener("change", async (e) => {
   const f = (e.target as HTMLInputElement).files?.[0];
   if (!f) return;
-  try {
-    const p = JSON.parse(await f.text());
-    if (p.format !== "pokecloisonne-project/0.1") throw new Error("not a PokeCloisonne project file");
-    original = null;
-    await load(p.design, p.ops);
-    $("crop").hidden = true;
-    status("Project opened. The original picture is not stored in project files.");
-  } catch (err) { status(`Could not open that file: ${(err as Error).message}`); }
+  try { ingestWarnings = []; originalCrop = null; open(deserialize(await f.text())); }
+  catch (err) { status(`Could not open that file: ${(err as Error).message}`); }
 });
-$<HTMLInputElement>("detail").addEventListener("input", (e) => {
-  const i = stops.length - 1 - Number((e.target as HTMLInputElement).value);
-  history.push({ op: "set_level", level: stops[i] });
-  render();
-});
+try {
+  const last = localStorage.getItem(AUTOSAVE);
+  if (last) { $("resume").hidden = false; $("resume").addEventListener("click", () => { try { ingestWarnings = []; originalCrop = null; open(deserialize(last)); } catch (err) { status(`Could not resume: ${(err as Error).message}`); } }); }
+} catch { /* no storage */ }
+$<HTMLInputElement>("detail").addEventListener("input", (e) => push({ op: "set_level", level: stops[stops.length - 1 - Number((e.target as HTMLInputElement).value)] }));
 $("ghosts").addEventListener("change", render);
-$("undo").addEventListener("click", () => { history.undo(); render(); });
+$("undo").addEventListener("click", () => { history.undo(); mergeFirst = null; render(); });
 $("redo").addEventListener("click", () => { history.redo(); render(); });
-for (const b of document.querySelectorAll<HTMLButtonElement>("[data-view]"))
-  b.addEventListener("click", () => { view = b.dataset.view as View; render(); });
-$("save").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify({ format: "pokecloisonne-project/0.1", design, ops: history.ops })], { type: "application/json" });
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "project.pcproj.json" });
-  document.body.append(a);
-  a.click();
-  a.remove();
+$("closegaps").addEventListener("click", () => { for (const g of gaps) history.push({ op: "add_stroke", points: [g.from, g.to] }); render(); });
+for (const b of document.querySelectorAll<HTMLButtonElement>("[data-view]")) b.addEventListener("click", () => { view = b.dataset.view as View; render(); });
+for (const b of document.querySelectorAll<HTMLButtonElement>("[data-tool]")) b.addEventListener("click", () => { tool = b.dataset.tool as Tool; mergeFirst = null; if (view === "card") view = "pattern"; render(); });
+
+function download(name: string, text: string, type: string) {
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$("save").addEventListener("click", () => { if (project) download(`${project.name}.pcproj.json`, serialize(project), "application/json"); });
+$("svgout").addEventListener("click", () => {
+  if (!project) return;
+  const { design, state } = derive(project.ink, history.ops);
+  download(`${project.name}_master_pattern.svg`, cardSvg(design, state), "image/svg+xml");
 });
 document.addEventListener("keydown", (e) => {
-  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z" || !design) return;
+  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z" || !project) return;
   e.preventDefault();
   if (e.shiftKey) history.redo(); else history.undo();
   render();
