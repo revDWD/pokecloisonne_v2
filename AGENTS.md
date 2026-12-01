@@ -33,7 +33,7 @@ Read this first, then the documents it points to. Update section 5 whenever the 
 | Code | Where |
 |---|---|
 | Outline engine (TypeScript, no DOM) | `web/src/engine/`: `ingest.ts` (picture -> ink, quality gate), `outline.ts` (ink -> design graph), `arcs.ts`, `raster.ts`, `gaps.ts` |
-| Review, card geometry, project file | `web/src/core/review.ts`, `card.ts`, `session.ts` |
+| Review, card geometry, crop geometry, kit contents, project file | `web/src/core/review.ts`, `card.ts`, `crop.ts`, `kit.ts`, `session.ts` |
 | Python reference and colour experiment (not used by the web app) | `engine/pcengine/`: `outline.py` (the primary route), `interpret.py` (entry point and the colour experiment), `hierarchy.py` (merge tree), `arcs.py` (shared boundaries), `layout.py` (card layouts), `graph.py` (reading a design), `api.py` (HTTP), `cli.py` |
 | Editor model (TypeScript, no DOM) | `web/src/core/graph.ts` |
 | Editor UI | `web/src/main.ts`, `web/index.html`, `web/src/style.css` |
@@ -89,4 +89,8 @@ message whether the change was software-checked only.
 - Not built: curve fitting and crossing checks, erase part of a line, protect a cell, zoom
   and loupe, native SVG path input (SVGs are rasterised), the kit (STL, documents, zip),
   deployment.
-- Waiting on the owner: `docs/DECISIONS.md` Q-list; the first deploy.
+- 2026-12, first real use: the owner deployed the site and used it. Verdict: the workflow is
+  right; what remains is refinement. Changes made from that feedback are in `docs/UX.md`
+  ("From first use"). Patterns still need cleanup and manufacturability tuning before the
+  owner would generate fixtures from them: curve fitting and simplification are next.
+- Waiting on the owner: `docs/DECISIONS.md` Q-list.

@@ -29,14 +29,15 @@ Everything runs in the browser. Nothing is uploaded and there is no backend.
 | Piece | State |
 |---|---|
 | Outline -> pattern (`web/src/engine/`) | Works; about 0.4 to 0.6 s. Tested on original drawings; eyeballed on three real 1224 x 1584 px outlines in the browser (four with the Python reference) |
-| Crop to the art window's shape, with the resolution check | Works |
+| Crop: box locked to the art window's shape (or any shape, fitted inside with margins), live card preview, resolution check. One scale factor for both axes, unit-tested | Works |
 | Editing: tap a line on / off, draw a wire (close a gap, split a cell, free wire), merge two cells, colour a cell, detail slider, gap suggestions, undo / redo | Works |
 | Whole-card view with the three frame wires; master pattern SVG download | Works |
-| Warnings on the canvas: small cell, narrow cell, short wire, free wire, wire that separates nothing | Works; every limit is an assumption from V1, not bench-tested |
+| Manufacturability review (off by default, one button): small cell, narrow cell, short wire, free wire, wire that separates nothing | Works; every limit is an assumption from V1, not bench-tested |
+| Export manufacturing kit (.zip): master pattern, print template, preview, cut list, report, project | Works; **no fixtures (STL) or assembly guide yet** |
 | Project file, autosave, resume | Works |
-| Kit: fixtures (STL), cut list, assembly guide, reports, zip | **Not built** |
+| Fixtures (STL) and assembly guide in the kit | **Not built** |
 | Curve fitting to a bend radius; crossing check | **Not built** |
-| Deployment | **Not deployed.** Plan in `docs/DEPLOYMENT.md` |
+| Deployment | Deployed by the owner (2026-12); runbook in `docs/DEPLOYMENT.md` |
 | `engine/` (Python) | Reference implementation of the outline route and the colour experiment. The web app does not use it |
 
 Nothing in V2 has been bench-tested. V1's bench results are summarised in `docs/MANUFACTURING.md`.

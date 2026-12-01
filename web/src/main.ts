@@ -1,4 +1,7 @@
 import { CARD, cardSvg } from "./core/card";
+import { boxAspect, defaultBox, dragBox, moveBox, placement, type Box } from "./core/crop";
+import { annotations, cutList, kitReadme, kitWires, reportText } from "./core/kit";
+import { strToU8, zipSync } from "fflate";
 import { cellAt, cellGroups, groupInfo, History, isWire, levelStops, midpoint, wallAt, type Design, type Op, type Pt } from "./core/graph";
 import { review, type Review } from "./core/review";
 import { derive, deserialize, serialize, type Project } from "./core/session";
@@ -19,7 +22,7 @@ type Tool = "tap" | "draw" | "merge" | "paint";
 let project: Project | null = null;
 let ingestWarnings: Warning[] = [];
 let originalCrop: HTMLCanvasElement | null = null;              // the selection as uploaded; not saved
-let view: View = "pattern", tool: Tool = "tap";
+let view: View = "pattern", tool: Tool = "tap", reviewing = false;
 let stops: number[] = [];
 let mergeFirst: Pt | null = null;
 let builtFor: Design | null = null, gaps: Gap[] = [];
@@ -35,26 +38,37 @@ const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, 
 // ---- step 1 and 2: choose a picture, mark the illustration ---------------------------
 // the chosen picture as a canvas of known size (an SVG has no reliable pixel size of its own)
 let picture: HTMLCanvasElement | null = null, vector = false;
-let box: [number, number, number, number] = [0, 0, 1, 1];      // fractions of the picture
+let box: Box = [0, 0, 1, 1];                                   // fractions of the picture
 
-function resetBox() {
-  const pw = picture!.width, ph = picture!.height;
-  let bw = 0.9, bh = (bw * pw) / ASPECT / ph;
-  if (bh > 0.9) { bh = 0.9; bw = (bh * ph * ASPECT) / pw; }
-  box = [(1 - bw) / 2, (1 - bh) / 2, (1 + bw) / 2, (1 + bh) / 2];
-}
+const aspect = () => ($<HTMLInputElement>("freeshape").checked ? null : ASPECT);
+function resetBox() { box = defaultBox(picture!.width, picture!.height, aspect()); }
 
 function drawCrop() {
-  const c = $<HTMLCanvasElement>("cropcanvas"), g = c.getContext("2d")!;
-  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-  g.drawImage(picture!, 0, 0, c.width, c.height);
+  const c = $<HTMLCanvasElement>("cropcanvas"), g = c.getContext("2d")!, pic = picture!;
+  g.drawImage(pic, 0, 0, c.width, c.height);
   const [x0, y0, x1, y1] = box.map((v, i) => v * (i % 2 ? c.height : c.width));
   g.fillStyle = "rgba(0,0,0,.45)";
   g.beginPath(); g.rect(0, 0, c.width, c.height); g.rect(x0, y0, x1 - x0, y1 - y0); g.fill("evenodd");
   g.strokeStyle = "#e3b341"; g.lineWidth = Math.max(2, c.width / 300); g.strokeRect(x0, y0, x1 - x0, y1 - y0);
-  const q = quality((box[2] - box[0]) * picture!.width, vector);
-  const out = $("quality");
-  out.textContent = q.message; out.className = q.level === "ok" ? "ok" : "bad";
+  const grip = Math.max(14, c.width / 45);                        // move handle
+  g.fillStyle = "rgba(227,179,65,.9)"; g.beginPath(); g.arc((x0 + x1) / 2, (y0 + y1) / 2, grip, 0, 7); g.fill();
+  g.strokeStyle = "#22201c"; g.lineWidth = Math.max(2, grip / 6); g.beginPath();
+  g.moveTo((x0 + x1) / 2 - grip * 0.55, (y0 + y1) / 2); g.lineTo((x0 + x1) / 2 + grip * 0.55, (y0 + y1) / 2);
+  g.moveTo((x0 + x1) / 2, (y0 + y1) / 2 - grip * 0.55); g.lineTo((x0 + x1) / 2, (y0 + y1) / 2 + grip * 0.55); g.stroke();
+  // the card, with the selection placed exactly as the pattern will be
+  const pv = $<HTMLCanvasElement>("croppreview"), pg = pv.getContext("2d")!, k = pv.width / CARD.w, win = CARD.window;
+  pg.clearRect(0, 0, pv.width, pv.height);
+  pg.fillStyle = "#e9dcc3"; pg.beginPath(); pg.roundRect(0, 0, CARD.w * k, CARD.h * k, CARD.r * k); pg.fill();
+  pg.fillStyle = "#fff"; pg.fillRect(win.x * k, win.y * k, win.w * k, win.h * k);
+  const pl = placement(box, pic.width, pic.height, win.w * k, win.h * k);
+  pg.drawImage(pic, pl.sx, pl.sy, pl.sw, pl.sh, win.x * k + pl.dx, win.y * k + pl.dy, pl.dw, pl.dh);
+  pg.strokeStyle = "#8a6508"; pg.lineWidth = 1.2;
+  pg.strokeRect(win.x * k, win.y * k, win.w * k, win.h * k);
+  pg.strokeRect(CARD.middle_inset * k, CARD.middle_inset * k, (CARD.w - 2 * CARD.middle_inset) * k, (CARD.h - 2 * CARD.middle_inset) * k);
+  const q = quality((box[2] - box[0]) * pic.width, vector);
+  const out = $("quality"), shape = boxAspect(box, pic.width, pic.height);
+  const fit = Math.abs(shape / ASPECT - 1) < 0.01 ? "" : shape > ASPECT ? " The box is wider than the window, so there will be blank strips above and below; lines that run to the edge of your box will end in open space there." : " The box is taller than the window, so there will be blank strips left and right; lines that run to the edge of your box will end in open space there.";
+  out.textContent = q.message + fit; out.className = q.level === "ok" ? "ok" : "bad";
   $<HTMLButtonElement>("analyse").disabled = q.level === "block";
 }
 
@@ -63,7 +77,12 @@ async function chooseFile(file: File) {
   img.src = URL.createObjectURL(file);
   try { await img.decode(); } catch { status("That file is not a picture this browser can read."); return; }
   vector = file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
-  const nw = img.naturalWidth || 1000, nh = img.naturalHeight || 1294;
+  let nw = img.naturalWidth, nh = img.naturalHeight;
+  if (vector) {                                                  // an SVG's true shape is its viewBox, not what the browser guesses
+    const vb = /viewBox\s*=\s*["']\s*[-\d.eE]+[\s,]+[-\d.eE]+[\s,]+([\d.eE]+)[\s,]+([\d.eE]+)/.exec(await file.text());
+    if (vb && +vb[1] > 0 && +vb[2] > 0) { nh = (nw || 1000) * (+vb[2] / +vb[1]); nw = nw || 1000; }
+  }
+  if (!nw || !nh) { status("That picture has no size this browser can work out. Export it as a PNG and try again."); return; }
   const k = vector ? 2400 / nw : Math.min(1, 6000 / Math.max(nw, nh));
   picture = document.createElement("canvas");
   picture.width = Math.round(nw * k); picture.height = Math.round(nh * k);
@@ -71,53 +90,57 @@ async function chooseFile(file: File) {
   pg.fillStyle = "#fff"; pg.fillRect(0, 0, picture.width, picture.height);
   pg.drawImage(img, 0, 0, picture.width, picture.height);
   URL.revokeObjectURL(img.src);
-  const pw = picture.width, ph = picture.height;
-  const c = $<HTMLCanvasElement>("cropcanvas"), s = Math.min(1, 1200 / pw);
-  c.width = Math.round(pw * s); c.height = Math.round(ph * s);
+  const c = $<HTMLCanvasElement>("cropcanvas"), s = Math.min(1, 1200 / picture.width);
+  c.width = Math.round(picture.width * s); c.height = Math.round(picture.height * s);
   resetBox();
   $("editor").hidden = true; $("crop").hidden = false;
   status("");
   drawCrop();
-  pendingName = file.name.replace(/\.[^.]+$/, "");
+  pendingName = file.name.replace(/\.[^.]+$/, "").replace(/[^\w .-]+/g, "_").slice(0, 60) || "project";
 }
 let pendingName = "project";
 
 {
   const c = $<HTMLCanvasElement>("cropcanvas");
-  let start: Pt | null = null;
+  let start: Pt | null = null, moving: { from: Pt; box: Box } | null = null;
   const at = (e: PointerEvent): Pt => {
     const r = c.getBoundingClientRect();
     return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))];
   };
-  c.addEventListener("pointerdown", (e) => { start = at(e); c.setPointerCapture(e.pointerId); });
+  const end = () => { start = null; moving = null; };
+  c.addEventListener("pointerdown", (e) => {
+    const p = at(e);
+    // the round grip in the middle of the box moves it; anywhere else starts a new box
+    const r = c.getBoundingClientRect(), gx = ((box[0] + box[2]) / 2 - p[0]) * r.width, gy = ((box[1] + box[3]) / 2 - p[1]) * r.height;
+    if (Math.hypot(gx, gy) < 26) moving = { from: p, box };
+    else start = p;
+    c.setPointerCapture(e.pointerId);
+  });
   c.addEventListener("pointermove", (e) => {
-    if (!start || !picture) return;
-    const p = at(e), pw = picture.width, ph = picture.height;
-    // the width follows the pointer; the height follows the art window's shape
-    let bw = Math.abs(p[0] - start[0]), bh = (bw * pw) / ASPECT / ph;
-    const roomY = p[1] >= start[1] ? 1 - start[1] : start[1];
-    if (bh > roomY) { bh = roomY; bw = (bh * ph * ASPECT) / pw; }
-    const x0 = p[0] >= start[0] ? start[0] : start[0] - bw, y0 = p[1] >= start[1] ? start[1] : start[1] - bh;
-    box = [x0, y0, x0 + bw, y0 + bh];
+    if (!picture || (!start && !moving)) return;
+    const p = at(e);
+    box = moving ? moveBox(moving.box, p[0] - moving.from[0], p[1] - moving.from[1]) : dragBox(start!, p, picture.width, picture.height, aspect());
     drawCrop();
   });
-  c.addEventListener("pointercancel", () => { start = null; });
-  c.addEventListener("lostpointercapture", () => { start = null; });
+  c.addEventListener("pointercancel", end);
+  c.addEventListener("lostpointercapture", end);
   c.addEventListener("pointerup", () => {
-    start = null;
-    if (box[2] - box[0] < 0.03) { resetBox(); drawCrop(); }          // a stray tap
+    const drew = !!start;
+    end();
+    if (drew && (box[2] - box[0] < 0.03 || box[3] - box[1] < 0.03)) { resetBox(); drawCrop(); }     // a stray tap
   });
+  $("freeshape").addEventListener("change", () => { resetBox(); drawCrop(); });
 }
 
 function makePattern() {
   if (!picture) return;
-  const pw = picture.width, ph = picture.height;
   const c = document.createElement("canvas");
   [c.width, c.height] = WORK;
   const g = c.getContext("2d", { willReadFrequently: true })!;
   g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
   g.imageSmoothingQuality = "high";
-  g.drawImage(picture, box[0] * pw, box[1] * ph, (box[2] - box[0]) * pw, (box[3] - box[1]) * ph, 0, 0, c.width, c.height);
+  const pl = placement(box, picture.width, picture.height, c.width, c.height);     // one scale for both axes
+  g.drawImage(picture, pl.sx, pl.sy, pl.sw, pl.sh, pl.dx, pl.dy, pl.dw, pl.dh);
   const { ink, warnings } = inkFromRGBA(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
   const q = quality((box[2] - box[0]) * picture.width, vector);
   ingestWarnings = q.level === "warn" ? [{ code: "low_resolution", message: q.message }, ...warnings] : warnings;
@@ -227,7 +250,7 @@ function render() {
       e.setAttribute("aria-label", `${w.free ? "free line" : "line"} ${id}: ${wire ? "wire, press to remove" : "removed, press to make it a wire"}`);
     } else e.setAttribute("class", `wall ${wire ? "wire" : "ghost"}${w.free ? " free" : ""}${state.overrides.has(id) ? " pinned" : ""}${wire && rv.flagged.has(id) ? " flag" : ""}`);
   }
-  svg.setAttribute("class", `tool-${tool}${$<HTMLInputElement>("ghosts").checked ? "" : " noghosts"}`);
+  svg.setAttribute("class", `tool-${tool}${reviewing ? " review" : ""}${$<HTMLInputElement>("ghosts").checked ? "" : " noghosts"}`);
 
   // gap suggestions
   const gg = $("gapg");
@@ -243,7 +266,7 @@ function render() {
     dot.append(t);
     gg.append(line, dot);
   });
-  $("gapbox").hidden = gaps.length === 0;
+  $("gapbox").hidden = gaps.length === 0 || tool !== "draw";
   $("gapcount").textContent = `${gaps.length} gap${gaps.length === 1 ? "" : "s"} found (green)`;
 
   // problems, on the canvas and in the list
@@ -254,7 +277,7 @@ function render() {
     const li = Object.assign(document.createElement("li"), { textContent: is.message });
     if (is.kind === "free_wire") li.className = "info";
     if (is.kind === "small_cell" || is.kind === "narrow_cell" || is.kind === "free_wire") {
-      const c = el("circle", { cx: is.at[0], cy: is.at[1], r: 1.1, class: "mark" });
+      const c = el("circle", { cx: is.at[0], cy: is.at[1], r: 0.8, class: "mark" });
       const t = el("title", {}); t.textContent = is.message;
       c.append(t);
       const tx = el("text", { x: is.at[0], y: is.at[1], class: "marktext" }); tx.textContent = SYMBOL[is.kind];
@@ -263,8 +286,13 @@ function render() {
     li.addEventListener("click", () => { mg.append(el("circle", { cx: is.at[0], cy: is.at[1], r: 2.2, class: "mark pick", opacity: 0.5 })); });
     list.push(li);
   });
-  const grouped = list.length > 8 ? [...list.slice(0, 8), Object.assign(document.createElement("li"), { className: "info", textContent: `and ${list.length - 8} more` })] : list;
+  const grouped = list.length > 12 ? [...list.slice(0, 12), Object.assign(document.createElement("li"), { className: "info", textContent: `and ${list.length - 12} more (all are in the kit's report)` })] : list;
   $("issues").replaceChildren(...grouped);
+  const todo = rv.issues.filter((i) => i.kind !== "free_wire").length;
+  $("reviewbtn").textContent = `Manufacturability review${todo ? ` (${todo} to check)` : " (nothing flagged)"}`;
+  $("reviewbtn").setAttribute("aria-pressed", String(reviewing));
+  $("reviewpanel").hidden = !reviewing;
+  $("detailnote").textContent = state.level > 0 ? `Cells smaller than ${(state.level * state.level).toFixed(1)} mm² are merged into their neighbour.` : "Every drawn line is a wire.";
   const warn = [...ingestWarnings.map((w) => w.message), ...(state.unresolved ? [`${state.unresolved} earlier edit(s) no longer match a line and were skipped`] : [])];
   $("warnings").replaceChildren(...warn.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
 
@@ -369,6 +397,7 @@ $<HTMLInputElement>("detail").addEventListener("input", (e) => {
 });
 $<HTMLInputElement>("detail").addEventListener("change", () => { sliding = false; });
 $("ghosts").addEventListener("change", render);
+$("reviewbtn").addEventListener("click", () => { reviewing = !reviewing; if (reviewing && view === "card") view = "pattern"; render(); });
 const step = (redo: boolean) => { if ($("editor").hidden) return; if (redo) history.redo(); else history.undo(); mergeFirst = null; render(); };
 $("undo").addEventListener("click", () => step(false));
 $("redo").addEventListener("click", () => step(true));
@@ -381,11 +410,49 @@ function download(name: string, text: string, type: string) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-$("save").addEventListener("click", () => { if (project) download(`${project.name}.pcproj.json`, serialize(project), "application/json"); });
-$("svgout").addEventListener("click", () => {
+const fileName = (p: Project) => p.name.replace(/[^\w .-]+/g, "_").trim() || "project";
+$("save").addEventListener("click", () => { if (project) download(`${fileName(project)}.pokecloisonne.json`, serialize(project), "application/json"); });
+
+/** Render an SVG string to PNG bytes at `px` pixels per millimetre. */
+async function svgToPng(svg: string, wMm: number, hMm: number, px: number): Promise<Uint8Array> {
+  const img = new Image();
+  img.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = Math.round(wMm * px); c.height = Math.round(hMm * px);
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(img, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(img.src);
+  const blob: Blob = await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("could not make the preview image"))), "image/png"));
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+$("kit").addEventListener("click", async () => {
   if (!project) return;
-  const { design, state } = derive(project.ink, history.ops);
-  download(`${project.name}_master_pattern.svg`, cardSvg(design, state), "image/svg+xml");
+  const btn = $<HTMLButtonElement>("kit");
+  btn.disabled = true;
+  try {
+    const { design, state } = derive(project.ink, history.ops), rv = review(design, state), wires = kitWires(design, state);
+    const name = fileName(project), date = new Date().toISOString().slice(0, 10);
+    const fills = (() => { const v = view; view = "pattern"; render(); const url = $<HTMLCanvasElement>("fill").toDataURL(); view = v; render(); return url; })();
+    const files: Record<string, Uint8Array> = {
+      "README.txt": strToU8(kitReadme(name, date)),
+      "patterns/master_pattern.svg": strToU8(cardSvg(design, state, undefined, annotations(wires, false))),
+      "patterns/template_print.svg": strToU8(cardSvg(design, state, undefined, annotations(wires, true))),
+      "previews/preview.png": await svgToPng(cardSvg(design, state, fills), CARD.w + 4, CARD.h + 4, 20),
+      "manufacturing/cut_list.txt": strToU8(cutList(name, wires)),
+      "manufacturing/report.txt": strToU8(reportText(name, rv, wires, ingestWarnings.map((w) => w.message))),
+      [`project/${name}.pokecloisonne.json`]: strToU8(serialize(project)),
+      "project/metadata.json": strToU8(JSON.stringify({ name, date, generator: "PokeCloisonne web 0.3", stage: "pattern (no fixtures)", card_mm: [CARD.w, CARD.h], window_mm: [CARD.window.w, CARD.window.h], wire_mm: CARD.wire, wires: rv.wires, wire_length_mm: Math.round(rv.wire_mm), cells: rv.cells, bench_validated: false }, null, 2)),
+    };
+    const zip = zipSync(files, { level: 6 });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([zip], { type: "application/zip" })), download: `${name}_Manufacturing_Kit.zip` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    status("");
+  } catch (e) { status(`Could not build the kit: ${(e as Error).message}`); }
+  btn.disabled = false;
 });
 document.addEventListener("keydown", (e) => {
   if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z" || !project) return;

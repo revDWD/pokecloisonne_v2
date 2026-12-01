@@ -158,3 +158,44 @@ describe("editing", () => {
     h.push({ op: "set_level", level: 3 }, true); expect(h.ops.length).toBe(2);                                       // one drag
   });
 });
+
+import { boxAspect, defaultBox, dragBox, moveBox, placement } from "./crop";
+import { cutList, kitWires, reportText } from "./kit";
+
+describe("crop geometry", () => {
+  const PW = 1224, PH = 1584, A = 47 / 36;
+  it("keeps a locked box at the art window's shape, whichever way it is dragged", () => {
+    for (const [s, p] of [[[0.2, 0.2], [0.8, 0.5]], [[0.8, 0.5], [0.2, 0.2]], [[0.2, 0.2], [0.25, 0.9]], [[0.5, 0.95], [0.9, 0.99]], [[0.1, 0.5], [0.9, 0.1]]] as [[number, number], [number, number]][]) {
+      const b = dragBox(s, p, PW, PH, A);
+      expect(boxAspect(b, PW, PH)).toBeCloseTo(A, 6);
+      expect(Math.min(...b)).toBeGreaterThanOrEqual(-1e-9); expect(Math.max(...b)).toBeLessThanOrEqual(1 + 1e-9);
+    }
+    expect(boxAspect(defaultBox(PW, PH, A), PW, PH)).toBeCloseTo(A, 6);
+    expect(boxAspect(moveBox(defaultBox(PW, PH, A), 0.5, -0.5), PW, PH)).toBeCloseTo(A, 6);
+  });
+  it("never stretches: one scale for both axes, centred in the window", () => {
+    const locked = placement(dragBox([0.2, 0.2], [0.8, 0.5], PW, PH, A), PW, PH, 940, 720);
+    expect(locked.dw).toBeCloseTo(940, 6); expect(locked.dh).toBeCloseTo(720, 6);
+    const wide = placement([0.19, 0.175, 0.81, 0.515], PW, PH, 940, 720);      // a card's own art frame, about 1.41 : 1
+    expect(wide.dw / wide.sw).toBeCloseTo(wide.dh / wide.sh, 9);
+    expect(wide.dw).toBeCloseTo(940, 6); expect(wide.dh).toBeLessThan(720);
+    expect(wide.dy).toBeCloseTo((720 - wide.dh) / 2, 9);
+    const tall = placement([0.3, 0.1, 0.5, 0.9], PW, PH, 940, 720);
+    expect(tall.dh).toBeCloseTo(720, 6); expect(tall.dx).toBeGreaterThan(0);
+  });
+});
+
+describe("kit", () => {
+  it("numbers the wires longest first and lists every piece", () => {
+    const { design, state } = derive(drawing(), []);
+    const wires = kitWires(design, state);
+    expect(wires.map((w) => w.n)).toEqual(wires.map((_, i) => i + 1));
+    expect(wires[0].length_mm).toBeGreaterThanOrEqual(wires[wires.length - 1].length_mm);
+    expect(wires[0].kind).toBe("loop");                               // the body outline
+    expect(wires.filter((w) => w.kind === "free").length).toBe(2);
+    const text = cutList("t", wires);
+    expect(text).toContain("Outer frame"); expect(text.match(/^  W\d+/gm)!.length).toBe(wires.length);
+    expect(text).toMatch(/Window frame\s+166\.0 mm/);
+    expect(reportText("t", review(design, state), wires, [])).toContain("Free wires (enclose nothing, will not stand alone) ... 2");
+  });
+});

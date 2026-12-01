@@ -9,7 +9,10 @@ main { padding:16px; max-width:1280px; margin:0 auto; }
 .btn, .seg button { font:inherit; padding:8px 14px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--ink); cursor:pointer; min-height:44px; display:inline-flex; align-items:center; }
 .btn.primary { background:var(--accent); color:var(--bg); border-color:var(--accent); }
 .btn:disabled { opacity:.45; cursor:default; }
-#crop { margin-top:16px; } #cropstage { max-width:560px; margin-bottom:8px; touch-action:none; }
+#crop { margin-top:16px; } #cropstage { flex:1 1 320px; max-width:560px; touch-action:none; }
+.croprow { display:flex; flex-wrap:wrap; gap:20px; align-items:flex-start; margin-bottom:8px; }
+#cropfig { margin:0; text-align:center; font-size:13px; color:var(--mute); } #croppreview { width:190px; height:auto; display:block; margin-bottom:4px; }
+.col { display:flex; flex-direction:column; gap:6px; align-items:stretch; } .col .btn { justify-content:center; }
 #cropcanvas { display:block; width:100%; height:auto; border:1px solid var(--line); cursor:crosshair; }
 #quality.bad { color:var(--bad); font-weight:600; } #quality.ok { color:var(--ok); }
 #editor { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:16px; margin-top:16px; }
@@ -26,20 +29,23 @@ main { padding:16px; max-width:1280px; margin:0 auto; }
 .wall.wire.pinned { stroke-width:.52; }
 .wall.wire.free { stroke-dasharray:1.6 .5; }
 .wall.ghost { stroke:#555; stroke-width:.2; stroke-dasharray:.7 .7; opacity:.7; }
-.wall.flag { stroke:var(--bad); }
+svg.review .wall.flag { stroke:var(--bad); }
 .hit { fill:none; stroke:transparent; stroke-width:2.2; pointer-events:stroke; cursor:pointer; }
 .hit:hover + .wall, .hit:focus + .wall { stroke-width:.8; opacity:1; }
 svg.noghosts .ghost, svg.noghosts .hit.g { display:none; }
 svg:not(.tool-tap) .hit { pointer-events:none; }
 svg.tool-draw { cursor:crosshair; } svg.tool-merge, svg.tool-paint { cursor:cell; }
+.gap, .gapdot, #markg .mark, #markg .marktext { display:none; }
+svg.tool-draw .gap, svg.tool-draw .gapdot, svg.review #markg .mark, svg.review #markg .marktext, #markg .pick { display:inline; }
 .gap { stroke:var(--ok); stroke-width:.5; stroke-dasharray:.5 .5; stroke-linecap:round; cursor:pointer; pointer-events:stroke; }
 .gapdot { fill:var(--ok); cursor:pointer; }
 .draft { fill:none; stroke:var(--ok); stroke-width:.45; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
-.mark { fill:var(--panel); stroke:var(--bad); stroke-width:.25; pointer-events:all; }
+.mark { fill:var(--panel); stroke:var(--bad); stroke-width:.18; pointer-events:all; opacity:.9; }
 .mark.pick { fill:var(--ok); stroke:var(--ok); }
-.marktext { fill:var(--bad); font:700 1.5px system-ui, sans-serif; text-anchor:middle; dominant-baseline:central; pointer-events:none; }
+.marktext { fill:var(--bad); font:700 1.1px system-ui, sans-serif; text-anchor:middle; dominant-baseline:central; pointer-events:none; }
 aside { display:flex; flex-direction:column; gap:14px; }
 .group label { display:flex; font-size:13px; color:var(--mute); }
+#reviewbtn[aria-pressed=true] { background:var(--accent); color:var(--bg); }
 #gapbox { display:flex; align-items:center; gap:10px; color:var(--ok); font-size:14px; }
 input[type=range] { width:100%; min-height:32px; }
 .seg { display:flex; } .seg button { flex:1; justify-content:center; border-radius:0; padding:8px 10px; }

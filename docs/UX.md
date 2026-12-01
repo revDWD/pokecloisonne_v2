@@ -46,3 +46,15 @@ of wires, colour-blind-safe overlays.
 
 Ops and minutes from draft to a pattern the user would build (target: 10 ops, 5 minutes);
 share of suggestions accepted; undo ratio. Kept locally unless the owner decides otherwise.
+
+## From first use (owner feedback, 2026-12)
+
+| Feedback | Change |
+|---|---|
+| The crop box did not seem to match the illustration; art could look mis-sized on the card | No stretching was found in the pipeline, and the crop geometry is now one tested function (`core/crop.ts`): a single scale factor for both axes. The likely cause was the shape mismatch: the art window is 47 x 36 mm (1.31 : 1) while the picture frame on card outlines is about 1.4 : 1, so a locked box cannot follow the drawn frame. Now: a live "how it will sit on the card" preview beside the crop, a note when the shapes differ, a handle to move the box, and an option to draw any shape and fit it inside the window with blank margins. SVG shape now comes from the viewBox |
+| "Save project" downloading JSON was surprising; expected a manufacturing package | Two actions with plain labels: **Export manufacturing kit (.zip)** and **Save editable project**. The kit is real but pattern-stage: no STL fixtures or assembly guide yet, and it says so |
+| Warning icons were distracting and pulled attention from the artwork | Review is off by default. One button, "Manufacturability review (N to check)", shows the markers, red wires and the list. Gap suggestions appear only with the Draw wire tool. Markers are smaller |
+| The detail slider is a core feature | Kept; it now says what the current position means in mm2 |
+
+Wording rule from this feedback: name things for what the maker gets (kit, pattern, cut list),
+not for the file format. Checks stay quiet until asked for.

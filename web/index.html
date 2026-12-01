@@ -24,8 +24,12 @@
     </section>
 
     <section id="crop" hidden>
-      <p>Drag a box around the illustration. The box keeps the shape of the card's art window (47 × 36 mm).</p>
-      <div id="cropstage"><canvas id="cropcanvas"></canvas></div>
+      <p>Drag a box around the illustration. Drag the round handle in its middle to move it. What is inside the box is exactly what goes in the card's art window (47 × 36 mm): it is scaled evenly, never stretched.</p>
+      <div class="croprow">
+        <div id="cropstage"><canvas id="cropcanvas"></canvas></div>
+        <figure id="cropfig"><canvas id="croppreview" width="254" height="356"></canvas><figcaption>How it will sit on the card</figcaption></figure>
+      </div>
+      <label class="check"><input id="freeshape" type="checkbox" /> My picture's frame is a different shape: let me draw any box and fit it inside the window (blank margins)</label>
       <p id="quality" role="status"></p>
       <div class="row">
         <button id="analyse" class="btn primary">Make the pattern</button>
@@ -63,7 +67,8 @@
         </div>
         <div class="group">
           <label for="detail">Fewer wires <span class="grow"></span> More detail</label>
-          <input id="detail" type="range" min="0" max="1" step="1" />
+          <input id="detail" type="range" min="0" max="1" step="1" aria-describedby="detailnote" />
+          <span id="detailnote" class="note"></span>
         </div>
         <label class="check"><input id="ghosts" type="checkbox" checked /> Show removed lines (dashed)</label>
         <div id="gapbox" class="group" hidden>
@@ -71,13 +76,19 @@
           <button id="closegaps" class="btn">Close them all</button>
         </div>
         <dl id="stats"></dl>
-        <ul id="issues"></ul>
-        <ul id="warnings"></ul>
-        <div class="row">
-          <button id="save" class="btn">Save project</button>
-          <button id="svgout" class="btn">Download pattern SVG</button>
+        <button id="reviewbtn" class="btn" aria-pressed="false">Manufacturability review</button>
+        <div id="reviewpanel" hidden>
+          <p class="note">Shown on the pattern: <b>S</b> cell too small to fill · <b>N</b> cell very narrow · <b>F</b> free wire · red = short or pointless wire. Click an item to find it.</p>
+          <ul id="issues"></ul>
+          <p class="note">These are size checks only; bends are not checked yet. The limits (3 mm² cell, 1.1 mm between wires, 5 mm wire) are assumptions from V1, not bench-tested.</p>
         </div>
-        <p class="note">Counts are exact. The limits behind the warnings (3 mm² cell, 1.1 mm between wires, 5 mm wire) are assumptions carried over from V1 and have not been bench-tested. Fixtures and the full kit are not in this build.</p>
+        <ul id="warnings"></ul>
+        <div class="group col">
+          <button id="kit" class="btn primary">Export manufacturing kit (.zip)</button>
+          <span class="note">Pattern, print template, preview, cut list and report. Fixtures (STL) are not included yet.</span>
+          <button id="save" class="btn">Save editable project</button>
+          <span class="note">A small file you can open here later to keep editing. It is also inside the kit.</span>
+        </div>
       </aside>
     </section>
   </main>

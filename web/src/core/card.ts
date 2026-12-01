@@ -10,7 +10,7 @@ export const CARD = {
 };
 
 /** SVG of the card. `fillHref` is an image of the filled cells for the window (optional). */
-export function cardSvg(design: Design, s: EditState, fillHref?: string): string {
+export function cardSvg(design: Design, s: EditState, fillHref?: string, extra = ""): string {
   const { w, h, r, wire, middle_inset: m, window: win } = CARD, o = wire / 2;
   const sx = win.w / design.window_mm[0], sy = win.h / design.window_mm[1];
   const path = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${(win.x + x * sx).toFixed(3)} ${(win.y + y * sy).toFixed(3)}`).join("");
@@ -25,5 +25,5 @@ ${fillHref ? `<image href="${fillHref}" x="${win.x}" y="${win.y}" width="${win.w
 <rect id="f_window" x="${win.x}" y="${win.y}" width="${win.w}" height="${win.h}"/>
 </g>
 <g id="art" fill="none" stroke="#8a6508" stroke-width="${wire}" stroke-linecap="round" stroke-linejoin="round">${wires}</g>
-</svg>`;
+${extra}</svg>`;
 }
