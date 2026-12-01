@@ -1,0 +1,4 @@
+{
+  "note": "Numbers the demo build must produce (CGAL, openscad-playground 2.4.0). Manifold may differ in triangle count and by a few mm3 of volume; bbox must match.",
+  "registration_tray": { "bbox_mm": [78.4, 103.4, 4.4], "volume_cm3": 21.61 }
+}

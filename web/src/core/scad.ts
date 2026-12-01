@@ -15,7 +15,16 @@ import { chainWires, type Design, type EditState, type Pt, type Wall } from "./g
 export const SCAD_DEFAULTS = {
   butt_gap: 0.25,       // butted ends stop this far short of what they meet
   min_spacing: 0.3,     // V1 enforce_spacing: no two consecutive points closer than this
-  pin_d: 2.0, pin_angle: 35, pin_spacing: 2.6, max_pins: 60, pin_offset_cap: 2.0,
+  pin_d: 2.0,           // pin_jig.scad pin_d (printed pin diameter; the press-in hole is 1.6)
+  pin_spacing: 2.6,     // min centre distance between pins: pin_d + 0.6 clearance (V1 value)
+  max_pins: 60, pin_offset_cap: 2.0,
+  // forming-pin rule for smooth curves; every value below is ASSUMED (no bench evidence), tune on a real jig
+  pin_step: 0.25,       // resampling step, mm
+  bend_deg: 15,         // turn over a window of one pin diameter that counts as "bending" (radius under ~7.6 mm)
+  min_bend_deg: 30,     // a bend turning less than this in total gets no pin
+  pin_turn_deg: 50,     // one pin per this much turn on a long curve (a circle gets 7)
+  pin_local_arc: 6.0,   // mm of the same wire either side of a pin that counts as "the bend it forms" (3 pin diameters)
+  groove_w: 0.53,       // cad/config.scad slot_w = wire 0.28 + slot_clear 0.25: a pin must not overlap another groove
   max_points: 1200,     // V1 point budget (a warning there, not an error)
 };
 
@@ -106,32 +115,127 @@ function shortenEnd(pts: Pt[], atEnd: boolean, gap: number): Pt[] {
   return atEnd ? r.reverse() : r;
 }
 
-/** Forming pins (V1 pattern.find_pins): at every vertex turning more than pin_angle, a pin on the
- *  inside of the bend tangent to both legs; sharpest first, at least pin_spacing apart. Card mm, Y up. */
-export function findPins(wires: Pt[][], card: [number, number], D = SCAD_DEFAULTS, wireT = CARD.wire): Pt[] {
-  const off = D.pin_d / 2 + wireT / 2, cands: [number, Pt][] = [];
-  for (const w of wires) {
-    const n = w.length, closed = n > 2 && w[0][0] === w[n - 1][0] && w[0][1] === w[n - 1][1];
-    for (let i = closed ? 0 : 1; i < n - 1; i++) {
-      const a = i > 0 ? w[i - 1] : w[n - 2], b = w[i + 1], p = w[i];
-      const l1 = Math.hypot(p[0] - a[0], p[1] - a[1]), l2 = Math.hypot(b[0] - p[0], b[1] - p[1]);
-      if (l1 < 1e-9 || l2 < 1e-9) continue;
-      const u: Pt = [(p[0] - a[0]) / l1, (p[1] - a[1]) / l1], v: Pt = [(b[0] - p[0]) / l2, (b[1] - p[1]) / l2];
-      const th = Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1])));
-      if (th <= (D.pin_angle * Math.PI) / 180) continue;
-      let ins: Pt = [v[0] - u[0], v[1] - u[1]];
-      const il = Math.max(Math.hypot(ins[0], ins[1]), 1e-9);
-      ins = [ins[0] / il, ins[1] / il];
-      const dist = Math.min(off / Math.max(Math.cos(th / 2), 1e-6), D.pin_offset_cap * off);
-      const c: Pt = [p[0] + ins[0] * dist, p[1] + ins[1] * dist], r = D.pin_d / 2;
-      if (c[0] >= r && c[0] <= card[0] - r && c[1] >= r && c[1] <= card[1] - r) cands.push([th, c]);
+/** Forming pins for smooth curves. A pin is a peg the maker bends the wire round, so it belongs on the
+ *  INSIDE of each bend, touching the wire. Rule (replaces V1's "vertex turning > 35 deg", which finds almost
+ *  nothing on V2's finely sampled curves):
+ *   1. resample each wire evenly (~0.25 mm); heading = direction of a short chord;
+ *   2. turn over a window of one pin diameter = heading(s + W/2) - heading(s - W/2), signed;
+ *   3. a BEND is a run of samples whose windowed turn exceeds bend_deg with one sign (an S-curve is two bends);
+ *      its total turn T is the heading change across the run;
+ *   4. bends turning less than min_bend_deg get no pin; others get n = round(T / pin_turn_deg) pins at equal
+ *      turn fractions (one per ~50 deg), but never more than fit on the inner arc at pin_spacing, and at
+ *      least one (a sharp fold gets one pin at the fold);
+ *   5. the pin centre is on the bend's inward bisector at the distance where it just touches the wire:
+ *      pin radius + half the wire thickness (tangent to both legs of a fold, radial on a circle);
+ *   6. dropped: pins outside the card, closer than pin_spacing to another pin, or closer than
+ *      pin radius + half the groove width to any OTHER wire, to a far-away part of the same wire, or to
+ *      the frame rectangles (their grooves). Tighter bends are placed first.
+ *  Constants are SCAD_DEFAULTS. Input and output: card mm (orientation-agnostic: Y up or down both work). */
+export function findPins(wires: Pt[][], card: [number, number], D = SCAD_DEFAULTS, wireT = CARD.wire, frames: number[][] = []): Pt[] {
+  const R = D.pin_d / 2, off = R + wireT / 2, W = D.pin_d, thr = (D.bend_deg * Math.PI) / 180, minT = (D.min_bend_deg * Math.PI) / 180;
+  const need = R + D.groove_w / 2, ang = (D.pin_turn_deg * Math.PI) / 180;
+  const segD = (p: Pt, a: Pt, b: Pt) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+  };
+  const isClosed = (w: Pt[]) => w.length > 2 && w[0][0] === w[w.length - 1][0] && w[0][1] === w[w.length - 1][1];
+  const obstacles: { id: number; pts: Pt[] }[] = wires.map((w, i) => ({ id: i, pts: w }));
+  frames.forEach((f, i) => obstacles.push({ id: -1 - i, pts: [[f[0], f[1]], [f[0] + f[2], f[1]], [f[0] + f[2], f[1] + f[3]], [f[0], f[1] + f[3]], [f[0], f[1]]] }));
+  const far = (c: Pt, skip: number) => {
+    let m = Infinity;
+    for (const o of obstacles) if (o.id !== skip) for (let i = 1; i < o.pts.length; i++) m = Math.min(m, segD(c, o.pts[i - 1], o.pts[i]));
+    return m;
+  };
+  const cands: { c: Pt; prio: number }[] = [];
+  wires.forEach((wire, wi) => {
+    const closed = isClosed(wire);
+    let len = 0;
+    for (let i = 1; i < wire.length; i++) len += Math.hypot(wire[i][0] - wire[i - 1][0], wire[i][1] - wire[i - 1][1]);
+    if (len < W) return;
+    // 1. even resample
+    const N = closed ? Math.max(8, Math.round(len / D.pin_step)) : Math.max(2, Math.ceil(len / D.pin_step) + 1);
+    const ds = closed ? len / N : len / (N - 1), S: Pt[] = [];
+    let seg = 1, acc = 0, segLen = Math.hypot(wire[1][0] - wire[0][0], wire[1][1] - wire[0][1]);
+    for (let i = 0; i < N; i++) {
+      const s = i * ds;
+      while (seg < wire.length - 1 && s > acc + segLen) { acc += segLen; seg++; segLen = Math.hypot(wire[seg][0] - wire[seg - 1][0], wire[seg][1] - wire[seg - 1][1]); }
+      const t = segLen ? Math.min(1, Math.max(0, (s - acc) / segLen)) : 0;
+      S.push([wire[seg - 1][0] + t * (wire[seg][0] - wire[seg - 1][0]), wire[seg - 1][1] + t * (wire[seg][1] - wire[seg - 1][1])]);
     }
-  }
-  cands.sort((x, y) => y[0] - x[0]);
-  const pins: Pt[] = [], sp = Math.max(D.pin_spacing, 2.6);
-  for (const [, c] of cands) {
+    const h = Math.max(2, Math.round(W / 2 / ds)), b = Math.max(1, Math.round(0.5 / ds));
+    const at = (i: number): Pt => (closed ? S[((i % N) + N) % N] : S[Math.min(N - 1, Math.max(0, i))]);
+    // 2. unwrapped heading; closed loops get 4 periods (index -N .. 3N-1) so windows may wrap
+    const lo = closed ? -N : 0, hi = closed ? 3 * N : N, ext: number[] = [];
+    let prev = 0;
+    for (let i = lo; i < hi; i++) {
+      const p = at(i - b), q = at(i + b);
+      let a = Math.atan2(q[1] - p[1], q[0] - p[0]);
+      if (i > lo) a += Math.round((prev - a) / (2 * Math.PI)) * 2 * Math.PI;
+      ext.push(a); prev = a;
+    }
+    const th = (i: number) => ext[Math.min(hi - 1, Math.max(lo, i)) - lo];
+    const sg = (i: number) => { const w = th(i + h) - th(i - h); return Math.abs(w) < thr ? 0 : Math.sign(w); };
+    // 3. runs of one sign
+    const runs: { a: number; b: number }[] = [];
+    let start = 0, count = N;
+    if (closed) {
+      const k = Array.from({ length: N }, (_, i) => i).find((i) => sg(i) !== sg(i - 1));
+      if (k === undefined) { if (sg(0) !== 0) runs.push({ a: 0, b: N - 1 }); count = 0; } else start = k;
+    }
+    for (let i = start, a = -1; i < start + count + 1; i++) {
+      const s = i < start + count ? sg(i) : 0;
+      if (s !== 0 && (a < 0 || s !== sg(a))) { if (a >= 0) runs.push({ a, b: i - 1 }); a = i; }
+      else if (s === 0 && a >= 0) { runs.push({ a, b: i - 1 }); a = -1; }
+    }
+    for (const r of runs) {
+      const whole = closed && count === 0;
+      const T = whole ? th(N) - th(0) : th(r.b + h) - th(r.a - h);
+      if (Math.abs(T) < minT) continue;
+      // 4. how many pins
+      const Lb = whole ? len : (r.b - r.a + 1) * ds, Rm = Lb / Math.abs(T), Ri = Math.max(Rm - off, 0);
+      const nmax = Math.max(1, Math.floor((Ri * Math.abs(T)) / D.pin_spacing));
+      const n = Math.min(nmax, Math.max(1, Math.round(Math.abs(T) / ang)));
+      const th0 = whole ? th(0) : th(r.a - h), sgn = Math.sign(T);
+      for (let j = 0; j < n; j++) {
+        const target = th0 + (T * (j + 0.5)) / n;
+        let k = r.a - (whole ? 0 : h);
+        const kEnd = r.b + (whole ? 0 : h);
+        while (k < kEnd && sgn * (th(k) - target) < 0) k++;
+        // 5. inward bisector, slide until it touches the wire
+        const P = at(k), p0 = at(k - h), p1 = at(k + h);
+        const u: Pt = [P[0] - p0[0], P[1] - p0[1]], v: Pt = [p1[0] - P[0], p1[1] - P[1]];
+        const lu = Math.hypot(u[0], u[1]) || 1, lv = Math.hypot(v[0], v[1]) || 1;
+        let ins: Pt = [v[0] / lv - u[0] / lu, v[1] / lv - u[1] / lu];
+        const il = Math.hypot(ins[0], ins[1]);
+        if (il < 1e-6) continue;
+        ins = [ins[0] / il, ins[1] / il];
+        const local = (c: Pt, wantLocal: boolean) => {          // distance to this wire's near / far parts
+          let m = Infinity;
+          for (let i = 0; i + 1 < N + (closed ? 1 : 0); i++) {
+            let da = Math.abs((i + 0.5) - k) * ds;
+            if (closed) da = Math.min(da, len - da);
+            if ((da <= D.pin_local_arc) === wantLocal) m = Math.min(m, segD(c, S[i], S[(i + 1) % N]));
+          }
+          return m;
+        };
+        const at_d = (d: number): Pt => [P[0] + ins[0] * d, P[1] + ins[1] * d];
+        const cap = D.pin_offset_cap * off;
+        let lo2 = 0, hi2 = cap;
+        if (local(at_d(cap), true) >= off) { for (let it = 0; it < 24; it++) { const mid = (lo2 + hi2) / 2; if (local(at_d(mid), true) >= off) hi2 = mid; else lo2 = mid; } } else hi2 = cap;
+        const c = at_d(hi2);
+        // 6. rejects
+        if (!(c[0] >= R && c[0] <= card[0] - R && c[1] >= R && c[1] <= card[1] - R)) continue;
+        if (local(c, false) < need || far(c, wi) < need) continue;
+        cands.push({ c, prio: Rm + j * 1e-3 + wi * 1e-6 });
+      }
+    }
+  });
+  cands.sort((x, y) => x.prio - y.prio);
+  const pins: Pt[] = [];
+  for (const { c } of cands) {
     if (pins.length >= D.max_pins) break;
-    if (pins.every((q) => Math.hypot(c[0] - q[0], c[1] - q[1]) >= sp)) pins.push(c);
+    if (pins.every((q) => Math.hypot(c[0] - q[0], c[1] - q[1]) >= D.pin_spacing)) pins.push(c);
   }
   pins.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
   return pins.map((c): Pt => [round(c[0], 2), round(c[1], 2)]);
@@ -177,7 +281,7 @@ export function patternData(design: Design, state: EditState, name: string): Pat
     if (cp.length >= 2 && Math.hypot(cp[1][0] - cp[0][0], cp[1][1] - cp[0][1]) > 0) wires.push(cp);
   }
   wires.sort((a, b) => Math.max(...b.map((p) => p[1])) - Math.max(...a.map((p) => p[1])) || Math.min(...a.map((p) => p[0])) - Math.min(...b.map((p) => p[0])));
-  return { name: name.replace(/[^A-Za-z0-9 _.-]/g, "").replace(/--/g, "-") || "pattern", frames, wires, pins: findPins(wires, [w, h]), points: wires.reduce((t, x) => t + x.length, 0) };
+  return { name: name.replace(/[^A-Za-z0-9 _.-]/g, "").replace(/--/g, "-") || "pattern", frames, wires, pins: findPins(wires, [w, h], SCAD_DEFAULTS, wire, frames), points: wires.reduce((t, x) => t + x.length, 0) };
 }
 
 /** The text of pattern_data.scad for this pattern. */

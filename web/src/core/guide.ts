@@ -206,6 +206,7 @@ export function assemblyGuide(g: GuideInput): string {
   o.push(`- The registration tray${fileOf("tray")}${missing("tray", "needed for filling and curing")}`);
   if (has("pin")) o.push(`- The pin jig${fileOf("pin")} with its ${g.pins} pin${g.pins === 1 ? "" : "s"}`);
   if (has("stamp")) o.push(`- Optional: the pattern stamp${fileOf("stamp")}, which marks guide lines on the blank`);
+  o.push(`- All printed files in this kit: ${included(g).map((f) => code(f.file)).join(", ") || "none"}. The printing guide says how to print them.`);
   o.push("- Never use superglue (cyanoacrylate) in the jig. It runs down the grooves and bonds the wire, the blank and the jig together.", "");
 
   let n = 0;
