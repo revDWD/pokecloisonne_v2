@@ -1,6 +1,10 @@
 import { CARD, cardSvg } from "./core/card";
 import { boxAspect, defaultBox, dragBox, moveBox, placement, type Box } from "./core/crop";
 import { annotations, cutList, kitReadme, kitWires, reportText } from "./core/kit";
+import { toolingGate } from "./core/gate";
+import { assemblyGuide, printGuide } from "./core/guide";
+import { patternData, patternDataScad } from "./core/scad";
+import { buildFixtures, PATTERN_PARTS } from "./cad";
 import { strToU8, zipSync } from "fflate";
 import { cellAt, cellGroups, groupInfo, History, isWire, levelStops, midpoint, styledOf, wallAt, type Design, type Op, type Pt } from "./core/graph";
 import { review, type Review } from "./core/review";
@@ -430,30 +434,72 @@ async function svgToPng(svg: string, wMm: number, hMm: number, px: number): Prom
   return new Uint8Array(await blob.arrayBuffer());
 }
 
+let kitAbort: AbortController | null = null;
+$("kitcancel").addEventListener("click", () => kitAbort?.abort());
+
 $("kit").addEventListener("click", async () => {
   if (!project) return;
-  const btn = $<HTMLButtonElement>("kit");
+  const btn = $<HTMLButtonElement>("kit"), note = $("kitnote"), noteText = note.textContent;
   btn.disabled = true;
   try {
     const { design, state } = derive(project.ink, history.ops), rv = review(design, state), wires = kitWires(design, state);
     const name = fileName(project), date = new Date().toISOString().slice(0, 10);
     const fills = (() => { const v = view; view = "pattern"; render(); const url = $<HTMLCanvasElement>("fill").toDataURL(); view = v; render(); return url; })();
+    const gate = toolingGate(design, state), pd = patternData(design, state, name);
+    const blocking = gate.issues.filter((i) => i.blocking);
+    const wantStl = $<HTMLInputElement>("withstl").checked;
+    const stl: Record<string, Uint8Array> = {};
+    const fixtures: { file: string; what: string; prebuilt: boolean; included: boolean }[] = [];
+    let stlNote = "";
+    if (wantStl) {
+      // parts that are the same for every card were built once and ship with the site
+      try {
+        const man = await (await fetch("/fixtures/manifest.json")).json();
+        for (const f of man.files as { file: string; what: string }[]) {
+          stl[`stl/${f.file}`] = new Uint8Array(await (await fetch(`/fixtures/${f.file}`)).arrayBuffer());
+          fixtures.push({ file: f.file, what: f.what, prebuilt: true, included: true });
+        }
+      } catch { stlNote += "The standard parts (tray, coupon, press block, spreader) could not be loaded. "; }
+      if (blocking.length) {
+        stlNote += `Fixtures for this pattern were NOT made: ${blocking.map((i) => i.message).join(" ")} `;
+        for (const p of PATTERN_PARTS) fixtures.push({ file: p.file, what: p.what, prebuilt: false, included: false });
+      } else {
+        kitAbort = new AbortController();
+        $("kitcancel").hidden = false;
+        const built = await buildFixtures(patternDataScad(design, state, name), {
+          quality: "final", signal: kitAbort.signal,
+          onProgress: (p) => { note.textContent = p.phase === "loading" ? "Loading the fixture builder (about 10 MB, first time only)…" : `Making fixture ${p.index + 1} of ${p.total}: ${p.part.replace(/_/g, " ")}… the wire jig is the slow one. Keep this tab open.`; },
+        });
+        for (const p of PATTERN_PARTS) { if (built[p.file]) stl[`stl/${p.file}`] = built[p.file]; fixtures.push({ file: p.file, what: p.what, prebuilt: false, included: !!built[p.file] }); }
+      }
+    }
+    const warn = gate.issues.filter((i) => !i.blocking).map((i) => i.message);
+    const guideIn = { name, date, wires, review: rv, fixtures, pins: pd.pins.length };
     const files: Record<string, Uint8Array> = {
-      "README.txt": strToU8(kitReadme(name, date)),
+      "README.txt": strToU8(kitReadme(name, date, fixtures.filter((f) => f.included).map((f) => f.file), stlNote)),
       "patterns/master_pattern.svg": strToU8(cardSvg(design, state, undefined, annotations(wires, false))),
       "patterns/template_print.svg": strToU8(cardSvg(design, state, undefined, annotations(wires, true))),
       "previews/preview.png": await svgToPng(cardSvg(design, state, fills), CARD.w + 4, CARD.h + 4, 20),
       "manufacturing/cut_list.txt": strToU8(cutList(name, wires)),
-      "manufacturing/report.txt": strToU8(reportText(name, rv, wires, ingestWarnings.map((w) => w.message))),
+      "manufacturing/report.txt": strToU8(reportText(name, rv, wires, [...ingestWarnings.map((w) => w.message), ...warn, ...(stlNote ? [stlNote] : [])])),
+      "manufacturing/assembly_guide.md": strToU8(assemblyGuide(guideIn)),
+      "manufacturing/print_guide.md": strToU8(printGuide(guideIn)),
+      "manufacturing/pattern_data.scad": strToU8(patternDataScad(design, state, name)),
+      ...stl,
       [`project/${name}.pokecloisonne.json`]: strToU8(serialize(project)),
-      "project/metadata.json": strToU8(JSON.stringify({ name, date, generator: "PokeCloisonne web 0.3", stage: "pattern (no fixtures)", card_mm: [CARD.w, CARD.h], window_mm: [CARD.window.w, CARD.window.h], wire_mm: CARD.wire, wires: rv.wires, wire_length_mm: Math.round(rv.wire_mm), cells: rv.cells, bench_validated: false }, null, 2)),
+      "project/metadata.json": strToU8(JSON.stringify({ name, date, generator: "PokeCloisonne web 0.4", stage: Object.keys(stl).length ? "pattern and fixtures" : "pattern only", fixtures: fixtures.filter((f) => f.included).map((f) => f.file), tooling_gate: { ok: gate.ok, min_land_mm: gate.stats.min_land_mm, points: gate.stats.points }, pins: pd.pins.length, card_mm: [CARD.w, CARD.h], window_mm: [CARD.window.w, CARD.window.h], wire_mm: CARD.wire, wires: rv.wires, wire_length_mm: Math.round(rv.wire_mm), cells: rv.cells, bench_validated: false }, null, 2)),
     };
     const zip = zipSync(files, { level: 6 });
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([zip], { type: "application/zip" })), download: `${name}_Manufacturing_Kit.zip` });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    status("");
-  } catch (e) { status(`Could not build the kit: ${(e as Error).message}`); }
+    status(stlNote ? `Kit exported. ${stlNote}Open the Manufacturability review to find the places.` : "");
+  } catch (e) {
+    status((e as Error).name === "AbortError" ? "Kit export cancelled." : `Could not build the kit: ${(e as Error).message}`);
+  }
+  kitAbort = null;
+  $("kitcancel").hidden = true;
+  note.textContent = noteText;
   btn.disabled = false;
 });
 document.addEventListener("keydown", (e) => {

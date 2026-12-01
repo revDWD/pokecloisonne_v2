@@ -102,6 +102,11 @@ if (manifestIn && !failed) {
     const r = results.find(x => x.part === f.part);
     if (!r || r.sha256 !== f.sha256) { failed++; console.error(`STALE ${f.part}: manifest ${f.sha256} but fresh CGAL build ${r && r.sha256}. Rebuild with: node cad/build/build.mjs --out web/public/fixtures --parts ${opt.parts} --manifest web/public/fixtures/manifest.json`); }
   }
+  for (const f of manifestIn.files) {   // the committed STL itself must match the manifest too
+    const fp = path.join(path.dirname(path.resolve(opt['check-manifest'])), f.file);
+    const h = fs.existsSync(fp) ? crypto.createHash('sha256').update(fs.readFileSync(fp)).digest('hex') : null;
+    if (h !== f.sha256) { failed++; console.error(`STALE ${f.file}: committed file sha256 ${h} != manifest ${f.sha256}`); }
+  }
   if (manifestIn.wasm && manifestIn.wasm.version !== wasmVersion) { failed++; console.error(`manifest wasm ${manifestIn.wasm.version} != installed ${wasmVersion}`); }
   if (!failed) console.log('manifest sha256 values match a fresh CGAL build');
 }

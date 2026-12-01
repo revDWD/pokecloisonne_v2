@@ -79,7 +79,6 @@ describe("pattern_data.scad", () => {
 
   it("demo pattern gets a plausible number of pins", () => {
     const d = patternData(design, state, "demo");
-    console.log("demo pins", d.pins.length, "all-walls pins", patternData(design, { ...state, level: -Infinity }, "x").pins.length);
     expect(d.pins.length).toBeGreaterThanOrEqual(8);
     expect(d.pins.length).toBeLessThanOrEqual(SCAD_DEFAULTS.max_pins);
   });

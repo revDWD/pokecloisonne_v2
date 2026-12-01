@@ -76,22 +76,28 @@ export function reportText(name: string, rv: Review, wires: KitWire[], notes: st
   ].join("\n");
 }
 
-export function kitReadme(name: string, date: string): string {
+export function kitReadme(name: string, date: string, stl: string[] = [], stlNote = ""): string {
   return [
-    `${name} - cloisonne manufacturing kit (pattern stage)`,
+    `${name} - cloisonne manufacturing kit`,
     `Made ${date} with PokeCloisonne.`,
     ``,
-    `patterns/master_pattern.svg   the card front in millimetres: blank, three frame wires, numbered art wires`,
-    `patterns/template_print.svg   the same at true size with a 50 mm check bar: print at 100 %, measure the bar`,
-    `previews/preview.png          the pattern with your colours`,
-    `manufacturing/cut_list.txt    every wire with its length`,
-    `manufacturing/report.txt      manufacturability checks and what was not checked`,
-    `project/                      the editable project (open it in the app to keep working) and metadata`,
+    `START HERE: manufacturing/print_guide.md, then manufacturing/assembly_guide.md`,
     ``,
-    `NOT IN THIS KIT YET: the 3D-printable fixtures (registration tray, wire jig, frame mandrels, pin jig)`,
-    `and the assembly guide. Fixture generation is not built into the web app yet.`,
+    `patterns/master_pattern.svg       the card front in millimetres: blank, three frame wires, numbered art wires`,
+    `patterns/template_print.svg       the same at true size with a 50 mm check bar: print at 100 %, measure the bar`,
+    `previews/preview.png              the pattern with your colours`,
+    `manufacturing/cut_list.txt        every wire with its length`,
+    `manufacturing/report.txt          manufacturability checks and what was not checked`,
+    `manufacturing/print_guide.md      what to print, in what order, with what settings`,
+    `manufacturing/assembly_guide.md   how to build the card`,
+    `manufacturing/pattern_data.scad   the pattern as the fixture files read it (for OpenSCAD users)`,
+    ...(stl.length ? [`stl/                              3D-printable fixtures: ${stl.join(", ")}`] : [`stl/                              NOT INCLUDED in this export`]),
+    `project/                          the editable project (open it in the app to keep working) and metadata`,
     ``,
-    `Nothing here has been bench-tested. Card: ${CARD.w} x ${CARD.h} mm blank, wire ${CARD.wire} mm, art window ${CARD.window.w} x ${CARD.window.h} mm.`,
+    ...(stlNote ? [stlNote.trim(), ``] : []),
+    `NOTHING IN THIS KIT HAS BEEN BENCH-TESTED from this version of the software. The registration tray`,
+    `is the one part whose fit was proven on an earlier prototype. Print the tolerance coupon first.`,
+    `Card: ${CARD.w} x ${CARD.h} mm blank, wire ${CARD.wire} mm, art window ${CARD.window.w} x ${CARD.window.h} mm.`,
     ``,
   ].join("\n");
 }

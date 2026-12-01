@@ -23,3 +23,24 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+  cad:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: cad } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: cad/build/package-lock.json }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: npm ci
+        working-directory: cad/build
+      - run: pip install numpy trimesh
+      # Manifold backend: fast smoke build of the demo parts (must build; its STL has zero-area faces, so it is not run through verify.py)
+      - name: manifold smoke build
+        run: node build/build.mjs --pattern tests/pattern_data.scad --out "$RUNNER_TEMP/manifold" --prefix demo_ --backend manifold --parts registration_tray,wire_set_jig,frame_mandrels,transfer_stamp,pin_jig
+      # CGAL: build the demo parts + registration tray and run verify.py (geometry probes, watertight)
+      - name: cgal build + verify.py
+        run: tests/run.sh cgal
+      # The committed prebuilt fixtures must equal a fresh CGAL build (sha256 per file in the manifest)
+      - name: prebuilt fixtures not stale
+        run: node build/build.mjs --out "$RUNNER_TEMP/fresh" --check-manifest ../web/public/fixtures/manifest.json

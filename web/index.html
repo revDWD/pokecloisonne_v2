@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>PokeCloisonne: Outline to Cloisonné Manufacturing Kit</title>
+  <title>PokeCloisonne: Outline to 3D-Printable Cloisonné Manufacturing Kit</title>
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
   <header>
     <h1>PokeCloisonne</h1>
-    <span class="tag">Outline to Cloisonné Manufacturing Kit</span>
+    <span class="tag">Outline to 3D-Printable Cloisonné Manufacturing Kit</span>
   </header>
   <main>
     <section id="start">
-      <p>Turn an outline into a wire pattern, a cut list and a print template for a real cloisonné card. Your files stay in your browser. Start from a clean outline drawing: an SVG, or a PNG at least 600 pixels wide across the part you want. Mark the illustration, then refine the wire pattern.</p>
+      <p>Turn an outline into a wire pattern, a cut list, build guides and printable fixtures for a real cloisonné card. Your files stay in your browser. Start from a clean outline drawing: an SVG, or a PNG at least 600 pixels wide across the part you want. Mark the illustration, then refine the wire pattern.</p>
       <div class="row">
         <label class="btn primary">Choose outline<input id="file" type="file" accept="image/*,.svg" hidden /></label>
         <button id="demo" class="btn">Try the demo drawing</button>
@@ -86,7 +86,9 @@
         <ul id="warnings"></ul>
         <div class="group col">
           <button id="kit" class="btn primary">Export manufacturing kit (.zip)</button>
-          <span class="note">Pattern, print template, preview, cut list and report. Fixtures (STL) are not included yet.</span>
+          <label class="check"><input id="withstl" type="checkbox" checked /> Include 3D-printable fixtures (takes a minute or more)</label>
+          <button id="kitcancel" class="btn" hidden>Cancel</button>
+          <span id="kitnote" class="note">Pattern, print template, cut list, report, guides and STL fixtures. Nothing here has been bench-tested yet.</span>
           <button id="save" class="btn">Save editable project</button>
           <span class="note">A small file you can open here later to keep editing. It is also inside the kit.</span>
         </div>
