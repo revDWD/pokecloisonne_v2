@@ -1,0 +1,9 @@
+// Phase 0 deployment: the static editor only. NOT YET DEPLOYED OR TESTED; see docs/DEPLOYMENT.md.
+// The engine (/api/*) is added in phase 1 as a Worker + Container.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pokecloisonne",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" },
+  "routes": [{ "pattern": "pokecloisonne.abbydavid.com", "custom_domain": true }]
+}

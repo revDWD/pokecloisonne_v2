@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PokeCloisonne</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <header>
+    <h1>PokeCloisonne</h1>
+    <span class="tag">design assistant · early build</span>
+  </header>
+  <main>
+    <section id="start">
+      <p>Upload a picture of a card. You get a draft cloisonné pattern to refine: slide for more or less detail, then tap any line to switch it between wire and no wire.</p>
+      <div class="row">
+        <label class="btn primary">Choose image<input id="file" type="file" accept="image/*" hidden /></label>
+        <label>Picture shows
+          <select id="layout">
+            <option value="classic">a whole card (classic frame)</option>
+            <option value="art">just the illustration</option>
+          </select>
+        </label>
+        <button id="demo" class="btn">Try the demo drawing</button>
+        <label class="btn">Open project<input id="open" type="file" accept=".json,.pcproj" hidden /></label>
+      </div>
+      <p id="status" role="status"></p>
+    </section>
+    <section id="editor" hidden>
+      <div id="stage">
+        <canvas id="fill"></canvas>
+        <svg id="walls" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+      <aside>
+        <div class="group">
+          <label for="detail">Fewer wires <span class="grow"></span> More detail</label>
+          <input id="detail" type="range" min="0" max="1" step="1" />
+        </div>
+        <div class="group seg" role="radiogroup" aria-label="View">
+          <button data-view="filled" aria-pressed="true">Filled</button>
+          <button data-view="wires">Wires</button>
+          <button data-view="original">Original</button>
+        </div>
+        <label class="check"><input id="ghosts" type="checkbox" checked /> Show suggested lines (dashed)</label>
+        <div class="group row">
+          <button id="undo" class="btn">Undo</button>
+          <button id="redo" class="btn">Redo</button>
+          <button id="save" class="btn">Save project</button>
+        </div>
+        <dl id="stats"></dl>
+        <ul id="issues"></ul>
+        <ul id="warnings"></ul>
+        <p class="note">Counts are exact. The limits behind the warnings (3 mm² cell, 5 mm wire) are assumptions carried over from V1, not bench-tested. Fixture and kit generation are not in this build.</p>
+      </aside>
+    </section>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
