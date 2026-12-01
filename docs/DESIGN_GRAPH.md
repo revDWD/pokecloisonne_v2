@@ -1,4 +1,29 @@
-# The design graph (`design-graph/0.2`)
+# The design graph
+
+**Current: `design-graph/0.3`, an in-memory object in the browser** (`web/src/core/graph.ts`,
+type `Design`). It is derived from the ink and never stored. Differences from the 0.2 JSON
+below (which the Python reference still writes): `label_map.labels` is an `Int32Array`, not a
+PNG; there is no `source`, `options` or `merges`; `stroke_px` is added; the window is exactly
+47.0 x 36.0 mm.
+
+What is stored is the **project file** (`pokecloisonne-project/0.3`):
+
+```jsonc
+{ "format": "pokecloisonne-project/0.3", "name": "...",
+  "ink": { "width": 940, "height": 720, "mm_per_px": 0.05, "runs": [1203, 4, 936, ...] },   // alternating white, ink
+  "ops": [
+    { "op": "set_level", "level": 1.73 },
+    { "op": "set_wall", "at": [12.4, 8.1], "wire": false },     // the line nearest this point (within 1.5 mm)
+    { "op": "reset_wall", "at": [12.4, 8.1] },
+    { "op": "add_stroke", "points": [[3.0, 4.0], [5.5, 4.2]] },   // painted into the ink; closes gaps, splits cells
+    { "op": "merge", "a": [10, 10], "b": [14, 10] },             // every wire between the two cells goes
+    { "op": "set_color", "at": [10, 10], "color": "#d9482b" } ] }
+```
+
+An op whose place no longer matches anything is skipped and counted (`unresolved`).
+The wire rule, levels, free strokes and `closed` below apply unchanged.
+
+## Reference: the 0.2 JSON written by the Python engine
 
 The contract between the engine and the editor. Coordinates are millimetres in the art
 window, origin top-left, x right, y down.

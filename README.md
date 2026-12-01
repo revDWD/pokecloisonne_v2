@@ -12,38 +12,54 @@ already made the artistic decisions; the product is the editor and the manufactu
 around a good outline.** Interpreting colour artwork stays in the code as an experiment and is
 not on the path to success.
 
+## Source quality is a requirement
+
+The tool assumes a clean, high-resolution outline and does not try to rescue a poor one.
+
+| | |
+|---|---|
+| Preferred | SVG outline, or a PNG / JPEG with the illustration 600 px wide or more |
+| Warned | 300 to 599 px across the selected illustration |
+| Refused | under 300 px: lines run together and do not close |
+
 ## What works today (2026-12-01)
+
+Everything runs in the browser. Nothing is uploaded and there is no backend.
 
 | Piece | State |
 |---|---|
-| `engine/` outline drawing -> design graph (cells, walls, free strokes, size hierarchy) | Works. Tested on original synthetic art; eyeballed on one high-resolution real outline (a clean 28-wire pattern in 0.6 s) and five 200 px ones (too small: lines do not close) |
-| `web/` upload, drag a box round the illustration, detail slider, tap a line to toggle wire, undo/redo, views, project file | Works in Chromium against the local engine |
-| Manufacturability checks | Three live checks only (short wire, small cell, wire that separates nothing) |
-| Colour artwork route (`--mode colour`) | Experimental; a rough draft at best |
-| Kit generation (templates, reports, STLs, zip) | **Not built.** Plan and measured feasibility in `docs/` |
+| Outline -> pattern (`web/src/engine/`) | Works; about 0.4 s. Tested on original drawings; eyeballed on four real 1224 x 1584 px outlines |
+| Crop to the art window's shape, with the resolution check | Works |
+| Editing: tap a line on / off, draw a wire (close a gap, split a cell, free wire), merge two cells, colour a cell, detail slider, gap suggestions, undo / redo | Works |
+| Whole-card view with the three frame wires; master pattern SVG download | Works |
+| Warnings on the canvas: small cell, narrow cell, short wire, free wire, wire that separates nothing | Works; every limit is an assumption from V1, not bench-tested |
+| Project file, autosave, resume | Works |
+| Kit: fixtures (STL), cut list, assembly guide, reports, zip | **Not built** |
+| Curve fitting to a bend radius; crossing check | **Not built** |
 | Deployment | **Not deployed.** Plan in `docs/DEPLOYMENT.md` |
+| `engine/` (Python) | Reference implementation of the outline route and the colour experiment. The web app does not use it |
 
 Nothing in V2 has been bench-tested. V1's bench results are summarised in `docs/MANUFACTURING.md`.
 
 ## Run it
 
 ```bash
-cd engine && pip install -e ".[api,dev]" && uvicorn pcengine.api:app --port 8000
-```
-
-```bash
 cd web && npm install && npm run dev
 ```
 
-Open the printed URL. "Try the demo drawing" works without the engine.
+Open the printed URL. "Try the demo drawing" needs no file.
 
-Command line, without the web app:
+Tests and build:
 
 ```bash
-cd engine && python -m pcengine interpret outline.png --art-box 0.16,0.18,0.83,0.51 -o design.json --preview preview.png
+cd web && npm test && npm run build
 ```
 
-Tests: `cd engine && pytest -q` and `cd web && npm test && npm run build`.
+The Python reference (optional):
+
+```bash
+cd engine && pip install -e ".[api,dev]" && pytest -q
+```
 
 ## Where to read next
 

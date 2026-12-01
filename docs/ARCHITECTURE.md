@@ -23,30 +23,35 @@ What the pivot changed in the architecture, and what it did not:
 
 ## 1. The shape
 
+Decided 2026-12-01 (D13, confirmed by the owner): a static site. No API, no uploads.
+
 ```
 Browser
-  Editor UI ............ web/src/main.ts                       built (upload, crop, edit)
-  Editor core .......... web/src/core/graph.ts                 built
-      design graph + ordered edit ops; instant, no server round trip
-  Outline engine ....... port of outline.py in a Web Worker    proposed (D13)
-  Review ............... geometry checks, scoring, documents   planned
-  CAD worker ........... openscad-wasm + V1 .scad files        measured, not integrated
-  Kit packager ......... zip in the browser                    planned
-Engine (Python) ........ engine/pcengine                       built; reference implementation
-  /api/interpret ....... outline (or colour) -> design graph   used by the editor today
+  ingest ............... web/src/engine/ingest.ts     picture + box -> ink mask; quality gate      built
+  outline engine ....... web/src/engine/outline.ts    ink -> cells, walls, free strokes, levels    built
+  gap suggestions ...... web/src/engine/gaps.ts                                                    built
+  edit model ........... web/src/core/graph.ts        ops by place, replay, wire chaining          built
+  session .............. web/src/core/session.ts      ink + ops -> design; project file            built
+  review ............... web/src/core/review.ts       manufacturability issues                     first checks built
+  card ................. web/src/core/card.ts         frames, whole-card SVG                       built
+  UI ................... web/src/main.ts                                                           built
+  geometry ............. curve fitting, crossings                                                  planned
+  CAD worker ........... openscad-wasm + V1 .scad                                                  measured, not integrated
+  kit packager ......... documents + zip                                                           planned
+engine/ (Python) ....... reference implementation and the colour experiment; not deployed
 ```
 
-Hosting: Cloudflare Workers Static Assets. If D13 is confirmed there is no API and no
-Container at all. See `DEPLOYMENT.md`.
+The engine runs on the main thread: about 0.4 s to interpret a 940 x 720 working image and a
+few tens of milliseconds per edit. Move it to a Web Worker if that stops being true.
 
 ## 2. The six services in the product brief, and where they live
 
 | Service | Responsibility | Lives in | State |
 |---|---|---|---|
-| Artwork Analysis | crop, find the ink, find the enclosed areas and free strokes | `engine/pcengine/outline.py` | built |
-| Pattern Generation | shared-boundary geometry, size hierarchy; later bend-radius fitting and constraint repair | `engine/pcengine/arcs.py`, `outline.py`; planned `geometry` | partly built |
-| Pattern Editing | ops, replay, undo, wire chaining, live checks | `web/src/core/graph.ts` | built for toggle and detail level; add / close gap next |
-| Manufacturing Analysis | rules, scoring, hotspots | V1 `review.py`, `scoring.py`, `heatmap.py` as the specification | planned; now second priority after editing |
+| Artwork Analysis | crop, quality gate, find the ink, the enclosed areas and free strokes | `web/src/engine/ingest.ts`, `outline.ts` | built |
+| Pattern Generation | shared-boundary geometry, size hierarchy; later bend-radius fitting and constraint repair | `web/src/engine/arcs.ts`, `outline.ts`; planned `geometry` | partly built |
+| Pattern Editing | ops, replay, undo, wire chaining | `web/src/core/graph.ts`, `session.ts`, `gaps.ts` | built: toggle, draw wire, close gap, merge, colour |
+| Manufacturing Analysis | rules, scoring, hotspots | `web/src/core/review.ts`; V1 `review.py`, `scoring.py` as the specification for the rest | five checks built |
 | CAD Generation | fixtures as STL | V1 `cad/*.scad` run by openscad-wasm in a browser worker | measured |
 | Package Generation | reports, templates, zip | V1 `mfgreport.py`, `guide.py`, `package.py` for content; zip assembled in the browser | planned |
 
@@ -66,8 +71,12 @@ wall between two cells is one polyline owned by both, and junctions are shared p
 Simplifying a wall with its ends fixed cannot detach it from its junctions. Two neighbouring
 walls can still cross after smoothing; nothing checks that yet. V1 skeletonised a raster wall mask.
 
-**Edits are an ordered list of operations** (`set_level`, `set_wall`, `reset_wall`; more to
-come). The project file is the design plus the op list. Undo, autosave, replay after
+**The ink is the source of truth, and edits name places.** A project is the cropped ink mask
+plus an ordered list of operations. Drawing a wire paints into the ink and the design is
+derived again, so closing a gap, splitting a cell and adding a free wire are one mechanism,
+identical to how the original lines are read. Because deriving again renumbers everything,
+ops refer to millimetre positions (`set_wall` at a point, `merge` between two points), never
+to ids. Undo, autosave, replay after
 re-interpretation and the editor's usage metrics all come from this one list.
 
 **One rule set, shipped as data.** Thresholds live in one process profile
@@ -93,9 +102,9 @@ environment so far; `research/cloudflare.md`, `research/v1_audit.md`).
 
 ## 4. Data flow for one project
 
-1. Upload, then the user drags a box round the illustration.
-2. The image and the box go to `/api/interpret` (today) or to a Web Worker (D13). Nothing is
-   stored. The result is the design graph (about 50 to 100 kB of JSON).
+1. Choose a file; drag a box (locked to the art window's 47:36 shape) round the illustration.
+   The selection's width in source pixels is checked: under 600 warns, under 300 is refused.
+2. The selection is resampled to 940 x 720, thresholded to ink, and interpreted. In memory only.
 3. The editor replays the op log over the design on every change and redraws.
 4. Planned: "Review" chains wires, fits curves to the bend radius, runs the manufacturing
    checks and produces `pattern.json`, the report, SVG templates and `pattern_data.scad`.
@@ -116,8 +125,11 @@ profile.
 
 ## 6. Known weak points in what is built
 
-- The UI is plain TypeScript in one file. It is fine for one screen. The multi-step flow in
-  `UX.md` needs a component framework; the choice is deferred until then (`DECISIONS.md`, D8).
-- `graph.py` and `graph.ts` duplicate the wire rule. Wire chaining exists only in TypeScript.
-- The label map is limited to 255 base cells and travels as base64 PNG inside the JSON.
-- No rate limiting, authentication or abuse handling on the API.
+- The UI is plain TypeScript in one file of about 350 lines. A component framework is
+  deferred until the kit and review screens exist (`DECISIONS.md`, D8).
+- A removed wire is hidden, not erased from the ink; there is no way yet to erase part of a line.
+- Walls follow pixel boundaries smoothed by corner cutting: no bend-radius fitting, and two
+  neighbouring walls can in principle cross after smoothing.
+- SVG input is rasterised like any picture; its paths are not used directly.
+- Gap suggestions over-report on drawings with many deliberate loose line ends.
+- The Python reference has drifted in details (PNG label map, schema 0.2).

@@ -19,23 +19,17 @@ pokecloisonne.abbydavid.com
   R2 / D1                                                      only if saved projects are wanted
 ```
 
-## Phases
+## The deployment is one static site
 
-**After the pivot:** if the outline route is ported to the browser (`DECISIONS.md`, D13), phase 0
-is the whole product and phases 1 and 3's Container never happen: a static site, $0, nothing
-uploaded. The table below is the fallback if the engine stays in Python.
+Decided (D13): no API Worker, no Container, no R2, no D1. `web/dist` is the whole product;
+static asset requests are free and unlimited [docs]. Put Cloudflare Access in front while it
+is owner-only. When fixtures arrive, `openscad.wasm` (9.6 MB) and a font ship as static assets,
+under the 25 MiB per-file cap [docs].
 
-| Phase | What | Cost |
-|---|---|---|
-| 0 | Static editor on the custom domain, behind Cloudflare Access (owner only). Demo and project files work; uploads do not | $0 |
-| 1 | API Worker + engine Container: uploads work. Access still on | about $5 to 9 a month at a few jobs a day (estimate) |
-| 2 | Kit generation: `/api/pattern`, openscad-wasm worker, zip | same |
-| 3 | Public: Turnstile on uploads, rate limit, spending limit, a privacy note | same |
-| later | Optional Pyodide build of the engine in the browser, which would remove the Container | $0 |
+The Target and Phase 1 sections elsewhere on this page describe the Container design that was
+dropped; they are kept only as a record.
 
-Python Workers are not an option: 128 MB memory and no OpenCV [docs].
-
-## Phase 0 runbook
+## Runbook
 
 `web/wrangler.jsonc` is written for this and has never been run.
 

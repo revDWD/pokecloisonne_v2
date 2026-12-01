@@ -49,6 +49,13 @@ Recommended additions: `press_block` and `glue_spreader` (the assembly guide nee
 a kit, and an optional colour plan (numbered cells with sampled colours). V1's "wires only"
 was a scope choice; V2's cells already carry a colour.
 
+## Checks built in the editor
+
+`web/src/core/review.ts`, limits in `LIMITS` (all assumed): cell under 3 mm2; cell under
+1.1 mm at its widest (wires too close); wire under 5 mm; free wire (stands on nothing); wire
+with the same cell on both sides. Not built: bend radius, kinks, crossings, land between
+wires as printed, effort score.
+
 ## Checks by where they can run
 
 Instant in the editor: crossings, wire length, bends and kinks, gap and land against

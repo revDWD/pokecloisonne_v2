@@ -23,7 +23,9 @@ Dated 2026-12-01 unless noted. "Evidence" says what the decision rests on.
 |---|---|---|
 | D11 | **Input is outline artwork.** Workflow: upload outline, review, edit, manufacturability review, kit. Colour interpretation is a research side line; nothing depends on it. Subject segmentation, click-to-segment models, hosted labelling and card lookup leave the roadmap | Owner's decision. Supported by: V1 and the colour experiment both fell short on real cards; a real high-resolution outline gave a clean 28-wire pattern in 0.6 s with no model (`INTERPRETATION.md`, A2) |
 | D12 | An outline becomes **cells and walls**, not traced centre lines: cells are the enclosed areas, walls the shared boundaries, plus free strokes. Detail level is cell size | Same design graph and editor as before, so nothing was thrown away; avoids V1's skeleton spurs and kinks by construction; merge-by-size keeps eyes with the face. Unit-tested on original art |
-| D13 | **Proposed, needs the owner's yes:** run the outline route, the review and the kit in the browser, in TypeScript, and deploy a static site with no API and no Container | The outline route is about 250 lines of thresholding, labelling and tracing. Most of V1's 4,000 lines of cleaning repair skeleton artefacts that D12 does not produce. Result: $0, nothing uploaded (V1's original rule holds again), no cold starts. Cost: a port, and V1's Python review becomes a specification instead of running code. This supersedes D5 and D8's Container if accepted |
+| D13 | **Static site; everything in the browser; no uploads, no image storage, no backend.** Confirmed by the owner 2026-12-01 | The outline route is small; ported to TypeScript and measured at about 0.4 s in Chromium. Supersedes D5 and the Container in D8 |
+| D14 | **Minimum source quality is a requirement.** Preferred SVG or high-resolution PNG; the selected illustration must be 600 px wide (warning below, refusal under 300). The system does not compensate for poor input | Owner's decision. The five 200 px outlines failed for resolution alone; four 1224 x 1584 px outlines of the same kind gave clean patterns |
+| D15 | **The ink mask is the source of truth and edits name places, not ids.** Drawing a wire paints ink and the design is derived again | One mechanism for original lines, gap closing, cell splitting and free wires; undo and reopening are replays. Cost: an edit can fail to resolve after a later stroke (counted and shown) |
 
 D1 and D2 now describe the colour experiment only. D3, D4, D6, D7 (as content and rules to
 carry over), D9 and D10 stand.
@@ -32,11 +34,10 @@ carry over), D9 and D10 stand.
 
 | # | Question | Why it matters | Default if unanswered |
 |---|---|---|---|
-| Q1 | D13: static site with everything in the browser, or keep a Python engine in a Container (about $5 to 9 a month, images are sent to it and not stored)? | Decides the next milestone's shape | Static, in the browser |
-| Q2 | Should the kit include a colour plan? With outline input there are no sampled colours; it would be a numbered blank map the user can colour in the editor | Kit contents; a colour picker per cell in the editor | Numbered blank map only |
+| Q2 | Should the kit include a colour plan? The editor now lets the user colour cells | Kit contents | Yes: numbered map with the chosen colours |
 | Q3 | What is `transfer_jig.stl`? V1 has no part by that name (`transfer_stamp` is closest) | Kit file list | Ship `transfer_stamp` under V1's name and say so |
 | Q4 | Who uses the site: the owner, a few friends, or the public? | Access vs open; what the upload notice says about third-party outlines | Owner only, behind Access |
 | Q5 | Licence for this repository, and whether serving a GPL OpenSCAD wasm build from the site is acceptable | Blocks outside contributions and D6 | No licence; D6 stays planned |
 
-Closed by the pivot: stateless upload of card photos (moot under D13), hosted vision models
+Closed: static site or Container (static, D13). Closed by the pivot: stateless upload of card photos (moot under D13), hosted vision models
 (not needed), fetching higher-resolution card images (not needed; the user brings an outline).

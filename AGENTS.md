@@ -32,7 +32,9 @@ Read this first, then the documents it points to. Update section 5 whenever the 
 
 | Code | Where |
 |---|---|
-| Interpreter (Python) | `engine/pcengine/`: `outline.py` (the primary route), `interpret.py` (entry point and the colour experiment), `hierarchy.py` (merge tree), `arcs.py` (shared boundaries), `layout.py` (card layouts), `graph.py` (reading a design), `api.py` (HTTP), `cli.py` |
+| Outline engine (TypeScript, no DOM) | `web/src/engine/`: `ingest.ts` (picture -> ink, quality gate), `outline.ts` (ink -> design graph), `arcs.ts`, `raster.ts`, `gaps.ts` |
+| Review, card geometry, project file | `web/src/core/review.ts`, `card.ts`, `session.ts` |
+| Python reference and colour experiment (not used by the web app) | `engine/pcengine/`: `outline.py` (the primary route), `interpret.py` (entry point and the colour experiment), `hierarchy.py` (merge tree), `arcs.py` (shared boundaries), `layout.py` (card layouts), `graph.py` (reading a design), `api.py` (HTTP), `cli.py` |
 | Editor model (TypeScript, no DOM) | `web/src/core/graph.ts` |
 | Editor UI | `web/src/main.ts`, `web/index.html`, `web/src/style.css` |
 | Tests | `engine/tests/`, `web/src/core/*.test.ts` |
@@ -41,8 +43,9 @@ Read this first, then the documents it points to. Update section 5 whenever the 
 
 1. **The design graph is the contract** between engine and editor. Change
    `docs/DESIGN_GRAPH.md`, the engine and `web/src/core/graph.ts` together, and bump `schema`.
-2. **One wire rule, two implementations.** `engine/pcengine/graph.py` and
-   `web/src/core/graph.ts` must agree on which walls are wire. Keep the TypeScript side small.
+2. **The TypeScript engine is the product; the Python one is a reference.** They share the
+   algorithm, not a test suite. If you change the outline algorithm, change `web/src/engine/`
+   first and say in the commit whether the Python copy was updated.
 3. **Edits are data.** Every user action is an `Op` in an ordered log; state is a replay of
    the log. Never mutate the design to record an edit.
 4. **Say what is validated.** Label every claim bench-tested, measured in software,
@@ -51,8 +54,13 @@ Read this first, then the documents it points to. Update section 5 whenever the 
 5. **Original test art only in the repository.** No franchise characters, card scans or
    third-party art in tests, demo data, docs or screenshots. Evaluate on real cards locally
    and describe the result in words.
-6. **The engine is stateless**: bytes in, JSON out, nothing stored. Uploaded artwork is not
-   kept anywhere unless the owner decides otherwise (`docs/DECISIONS.md`, Q1).
+6. **Nothing leaves the browser.** No uploads, no image storage, no backend services. Do not
+   add a server dependency to the outline workflow.
+9. **Assume good input.** Minimum source quality is a requirement (`README.md`). Warn or
+   refuse; do not add code that compensates for low-resolution or noisy outlines.
+10. **The ink is the source of truth.** A project is the cropped ink mask plus the op list.
+    Edits that change topology paint into the ink and the design is derived again; edits
+    name places in millimetres, never ids.
 7. **V1's bench-frozen geometry stays frozen** when the fixtures are brought over: tray pocket
    64.0 x 89.0 mm with its three datum pads, `slot_clear = 0.25`. The `.scad` files remain the
    source of truth for fixtures.
@@ -74,8 +82,11 @@ message whether the change was software-checked only.
 - 2026-12-01, pivot: the owner made outline artwork the input. Added the outline route
   (`engine/pcengine/outline.py`), a crop step in the editor, wire chaining through junctions.
   Architecture and roadmap revised (`docs/DECISIONS.md` D11 to D13, `docs/ROADMAP.md`).
-- Not built: adding wires and closing gaps in the editor, curve fitting and land / gap / bend
-  checks, the whole-card view with frame wires, kit zip, STL generation, deployment, the
-  in-browser port of the outline route.
-- Waiting on the owner: `docs/DECISIONS.md` Q-list (short now). Outlines should be at least
-  600 px across the illustration; the five 200 px samples were too small to use.
+- 2026-12-01, session 3: the owner confirmed the static, in-browser approach and made source
+  quality a requirement. The outline route was ported to TypeScript; the editor gained draw
+  wire, merge, colour, gap suggestions, on-canvas warnings, the whole-card view, autosave and
+  the pattern SVG download. The web app no longer calls any API.
+- Not built: curve fitting and crossing checks, erase part of a line, protect a cell, zoom
+  and loupe, native SVG path input (SVGs are rasterised), the kit (STL, documents, zip),
+  deployment.
+- Waiting on the owner: `docs/DECISIONS.md` Q-list; the first deploy.

@@ -11,8 +11,8 @@ LAYOUTS = {
     "art": (0.0, 0.0, 1.0, 1.0),
 }
 
-# Physical art window of the cloisonne card, mm (V1: derived window frame 1.861 x 1.428 in)
-WINDOW_MM = (47.27, 36.27)
+# Physical art window of the cloisonne card, mm (V1 DEFAULT_WINDOW_SIZE)
+WINDOW_MM = (47.0, 36.0)
 
 
 def art_box_px(layout, width, height, art_box=None):

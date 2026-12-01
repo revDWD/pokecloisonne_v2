@@ -51,7 +51,7 @@ def test_interpret_synthetic_creature():
     lab = _labels(d)
     ids = {c["id"] for c in d["cells"]}
     assert set(np.unique(lab)) == ids and 0 not in ids
-    assert abs(d["window_mm"][0] - 47.27) < 0.01
+    assert abs(d["window_mm"][0] - 47.0) < 0.01
     # every wall separates two existing cells and has a level; levels span the merges
     for w in d["walls"]:
         assert w["a"] in ids and w["b"] in ids and w["a"] != w["b"] and w["level"] > 0
