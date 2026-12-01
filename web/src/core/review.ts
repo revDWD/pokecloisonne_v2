@@ -1,7 +1,7 @@
 // Manufacturability review of the current pattern. Every limit here is in LIMITS with its
 // evidence level; nothing is bench-validated yet (docs/MANUFACTURING.md).
 import { chamfer, paintLine } from "../engine/raster";
-import { cellGroups, chainWires, groupInfo, isWire, type Design, type EditState, type Pt } from "./graph";
+import { cellGroups, chainWires, groupInfo, isWire, midpoint, type Design, type EditState, type Pt } from "./graph";
 
 export const LIMITS = {
   min_cell_mm2: 3.0,     // ASSUMED (V1): a smaller cell cannot be filled
@@ -18,7 +18,7 @@ export interface Review {
   flagged: Set<string>;           // wall ids to draw as problems
 }
 
-const mid = (pts: Pt[]): Pt => pts[pts.length >> 1];
+const mid = midpoint;
 
 export function review(design: Design, s: EditState): Review {
   const groups = cellGroups(design, s), info = groupInfo(design, groups, s);

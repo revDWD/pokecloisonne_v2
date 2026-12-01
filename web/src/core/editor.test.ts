@@ -3,7 +3,7 @@ import { simplify, chaikin, traceArcs, type Pt } from "../engine/arcs";
 import { suggestGaps } from "../engine/gaps";
 import { interpretOutline, type Ink } from "../engine/outline";
 import { paintLine } from "../engine/raster";
-import { cellAt, cellGroups, chainWires, History, isWire, levelStops, replay, type Op } from "./graph";
+import { cellAt, cellGroups, chainWires, History, isWire, midpoint, replay, wallAt, type Op } from "./graph";
 import { review } from "./review";
 import { derive, deserialize, serialize } from "./session";
 
@@ -62,6 +62,15 @@ describe("outline engine", () => {
     const dot = r.cells.find((c) => c.color === "#2b2b2b")!;
     expect(dot.area_mm2).toBeGreaterThan(5); expect(dot.area_mm2).toBeLessThan(9);
   });
+  it("keeps a bold outline as a line", () => {
+    const d2 = new Uint8Array(W * H);
+    const box = (x0: number, y0: number, x1: number, y1: number, r: number) => paintLine(d2, W, H, [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]], r);
+    box(100, 80, 500, 380, 4);                                    // 8 px contour
+    paintLine(d2, W, H, [[300, 80], [300, 380]], 1); paintLine(d2, W, H, [[100, 180], [500, 180]], 1); paintLine(d2, W, H, [[100, 280], [500, 280]], 1);
+    const r = interpretOutline({ ...ink, data: d2 });
+    expect(r.cells.length).toBe(7);                               // six panes and the outside
+    expect(r.cells.some((c) => c.color === "#2b2b2b")).toBe(false);
+  });
   it("merges an eye into the face, not the background, as detail drops", () => {
     const s = replay(d, [{ op: "set_level", level: 4 }]);         // hides cells under 16 mm2
     const g = cellGroups(d, s);
@@ -103,7 +112,11 @@ describe("editing", () => {
     const r = derive(ink, m), g = cellGroups(r.design, r.state);
     expect(g.get(cellAt(r.design, [200 * MM, 170 * MM]))).toBe(g.get(cellAt(r.design, [250 * MM, 120 * MM])));
     expect(r.state.colors.size).toBe(2);                          // body and the merged eye
-    expect(design.cells.length).toBe(5);
+    // merging cells that are not neighbours, or a cell with itself, does nothing and says so
+    const far = derive(ink, [{ op: "merge", a: [200 * MM, 170 * MM], b: [300 * MM, 170 * MM] }, { op: "merge", a: [250 * MM, 120 * MM], b: [250 * MM, 125 * MM] }]);
+    expect(far.state.unresolved).toBe(2); expect(far.state.overrides.size).toBe(0);
+    // every wall can be picked by its own midpoint, straight two-point walls included
+    for (const w of design.walls) expect(wallAt(design, midpoint(w.points))?.id).toBe(w.id);
   });
   it("chains a ring into one wire and reviews the pattern", () => {
     const { design, state } = derive(ink, []);
@@ -113,8 +126,8 @@ describe("editing", () => {
     expect(rv.cells).toBe(5); expect(rv.free).toBe(2);
     expect(rv.issues.filter((i) => i.kind === "free_wire").length).toBe(2);
     expect(rv.issues.some((i) => i.kind === "small_cell")).toBe(false);
-    const tiny = review(design, replay(design, [{ op: "set_level", level: 0 }]));
-    expect(tiny.issues.filter((i) => i.kind === "small_cell").length).toBe(0);     // eyes are 11 mm2: fine
+    const few = review(design, replay(design, [{ op: "set_level", level: 4 }]));   // eyes absorbed
+    expect(few.cells).toBe(3);
   });
   it("flags a sliver between two close wires", () => {
     const d = new Uint8Array(W * H);
@@ -129,10 +142,19 @@ describe("editing", () => {
     const p = deserialize(serialize({ format: "pokecloisonne-project/0.3", name: "t", ink, ops }));
     expect(p.ink.data).toEqual(ink.data); expect(p.ops).toEqual(ops);
     expect(() => deserialize('{"format":"x"}')).toThrow();
+    const raw = JSON.parse(serialize({ format: "pokecloisonne-project/0.3", name: "t", ink, ops }));
+    for (const bad of [[null], [{ op: "set_wall" }], [{ op: "add_stroke", points: [[0, 0]] }], [{ op: "merge", a: [1, 1] }], [{ op: "add_stroke", points: [[0, 0], [1e12, 0]] }], [{ op: "set_color", at: [1, 1], color: "url(x)" }]])
+      expect(() => deserialize(JSON.stringify({ ...raw, ops: bad }))).toThrow();
+    expect(() => deserialize(JSON.stringify({ ...raw, ink: { ...raw.ink, mm_per_px: 0 } }))).toThrow();
+    // a drawing that cannot be interpreted does not poison the cache for the one that can
+    const allInk: Ink = { data: new Uint8Array(W * H).fill(1), width: W, height: H, mm_per_px: MM };
+    expect(() => derive(allInk, [])).toThrow();
+    expect(derive(ink, [{ op: "add_stroke", points: [[1, 1], [3, 1]] }]).design.cells.length).toBe(5);
     const h = new History();
-    h.push({ op: "set_level", level: 1 }); h.push({ op: "set_level", level: 2 }); h.push({ op: "merge", a: [1, 1], b: [2, 2] });
+    h.push({ op: "set_level", level: 1 }); h.push({ op: "set_level", level: 2 }, true); h.push({ op: "merge", a: [1, 1], b: [2, 2] });
     expect(h.ops.length).toBe(2);
     h.undo(); expect(h.canRedo).toBe(true); h.reset([]); expect(h.canRedo).toBe(false);
-    expect(levelStops(derive(ink, []).design)[0]).toBe(0);
+    h.push({ op: "set_level", level: 1 }); h.push({ op: "set_level", level: 2 }); expect(h.ops.length).toBe(2);   // separate uses
+    h.push({ op: "set_level", level: 3 }, true); expect(h.ops.length).toBe(2);                                       // one drag
   });
 });

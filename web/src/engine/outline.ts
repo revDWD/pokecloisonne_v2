@@ -32,12 +32,14 @@ export function interpretOutline(ink: Ink, opts: { simplify_mm?: number } = {}):
   for (let i = 0; i < white.length; i++) white[i] = ink.data[i] ? 0 : 1;
   const depth = chamfer(white, w, h), core = new Uint8Array(w * h);
   let anyCore = false;
-  for (let i = 0; i < core.length; i++) if (depth[i] > sw) { core[i] = 1; anyCore = true; }
+  // a shape counts as solid only where it is more than four line-widths thick, so a bold
+  // outline drawn two or three times heavier than the rest stays a line
+  for (let i = 0; i < core.length; i++) if (depth[i] > 2 * sw) { core[i] = 1; anyCore = true; }
   let data = ink.data;
   if (anyCore) {
     const toCore = chamfer(core, w, h);
     data = Uint8Array.from(ink.data);
-    for (let i = 0; i < data.length; i++) if (data[i] && toCore[i] <= sw / 2) { data[i] = 0; white[i] = 1; solid[i] = 1; }
+    for (let i = 0; i < data.length; i++) if (data[i] && toCore[i] <= 1.5 * sw) { data[i] = 0; white[i] = 1; solid[i] = 1; }
   }
   const cc = label4(white, w, h);
   // specks under 0.2 mm2 belong to the line work

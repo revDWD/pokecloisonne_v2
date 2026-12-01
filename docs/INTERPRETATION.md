@@ -26,7 +26,7 @@ No model, no colour, about 0.6 s. Default detail hides only cells under 3 mm2.
 |---|---|
 | One high-resolution outline of a classic dragon card (1588 x 2168 px, illustration about 1060 px wide), box dragged by hand | Clean. 56 cells at full detail (eye and claws present), 29 at the default; 28 wires, 391 mm after chaining. V1's hand-outline test of the same character gave 27 wires, 319 mm |
 | Five colouring-page outlines, 200 x 259 px (illustration about 130 px wide) | Unusable. Lines do not close at that size, so areas leak into each other and outlines fall apart into free strokes. The engine warns |
-| Four outlines at 1224 x 1584 px (illustration about 750 px wide), in the browser | Clean patterns in about 0.4 s each: 33 to 60 wires, 32 to 52 cells at the default detail. Solid black eyes become cells. 23 to 38 gap suggestions each, many of them deliberate loose line ends, so "close them all" is not safe on busy drawings |
+| Three outlines at 1224 x 1584 px (illustration about 750 px wide), in the browser | Usable patterns in 0.4 to 0.6 s each: 34 to 60 wires, 32 to 51 cells at the default detail. Solid black eyes become cells. 23 to 35 gap suggestions each, many of them deliberate loose line ends, so "close them all" is not safe on busy drawings |
 | One outline at 153 x 198 px | Refused at the crop step (selection 95 px wide) |
 | V1's own tracer on the same five | Picks the wrong art box on most (text block, title bar); geometry poor for the same resolution reason |
 

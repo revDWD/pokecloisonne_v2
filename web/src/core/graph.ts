@@ -31,6 +31,23 @@ export type Op =
   | { op: "merge"; a: Pt; b: Pt }                   // remove every wire between the cells at a and b
   | { op: "set_color"; at: Pt; color: string };
 
+const isPt = (p: unknown): p is Pt => Array.isArray(p) && p.length === 2 && p.every((v) => Number.isFinite(v) && Math.abs(v) < 1000);
+
+/** True if `o` is a well-formed op. Project files are untrusted input. */
+export function validOp(o: unknown): o is Op {
+  const x = o as Record<string, unknown> | null;
+  if (!x || typeof x !== "object") return false;
+  switch (x.op) {
+    case "set_level": return Number.isFinite(x.level);
+    case "set_wall": return isPt(x.at) && typeof x.wire === "boolean";
+    case "reset_wall": return isPt(x.at);
+    case "add_stroke": return Array.isArray(x.points) && x.points.length >= 2 && x.points.length <= 5000 && x.points.every(isPt);
+    case "merge": return isPt(x.a) && isPt(x.b);
+    case "set_color": return isPt(x.at) && typeof x.color === "string" && /^#[0-9a-f]{6}$/i.test(x.color);
+    default: return false;
+  }
+}
+
 export interface EditState {
   level: number;
   overrides: Map<string, boolean>;
@@ -50,6 +67,22 @@ function distToWall(w: Wall, p: Pt): number {
     best = Math.min(best, Math.hypot(p[0] - ax - t * dx, p[1] - ay - t * dy));
   }
   return best;
+}
+
+/** The point half way along a polyline, by length. Never an end point, so it names its wall. */
+export function midpoint(pts: Pt[]): Pt {
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  let run = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const seg = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    if (run + seg >= total / 2 && seg > 0) {
+      const t = (total / 2 - run) / seg;
+      return [pts[i - 1][0] + t * (pts[i][0] - pts[i - 1][0]), pts[i - 1][1] + t * (pts[i][1] - pts[i - 1][1])];
+    }
+    run += seg;
+  }
+  return pts[0];
 }
 
 /** The wall nearest a point, within `reach` mm. */
@@ -78,11 +111,13 @@ export function replay(design: Design, ops: readonly Op[]): EditState {
       else s.overrides.delete(w.id);
     } else if (o.op === "merge") {
       const g = cellGroups(design, s), ga = g.get(cellAt(design, o.a)), gb = g.get(cellAt(design, o.b));
-      if (ga === undefined || gb === undefined) { s.unresolved++; continue; }
-      for (const w of design.walls) {
-        const x = g.get(w.a), y = g.get(w.b);
-        if ((x === ga && y === gb) || (x === gb && y === ga)) s.overrides.set(w.id, false);
-      }
+      let hit = 0;
+      if (ga !== undefined && gb !== undefined && ga !== gb)
+        for (const w of design.walls) {
+          const x = g.get(w.a), y = g.get(w.b);
+          if ((x === ga && y === gb) || (x === gb && y === ga)) { s.overrides.set(w.id, false); hit++; }
+        }
+      if (!hit) s.unresolved++;                                    // not neighbours, or already one cell
     } else if (o.op === "set_color") {
       const c = cellAt(design, o.at);
       if (!c) { s.unresolved++; continue; }
@@ -188,9 +223,10 @@ export function levelStops(design: Design): number[] {
 export class History {
   ops: Op[] = [];
   private undone: Op[] = [];
-  push(o: Op) {
+  /** coalesce: this op continues the same slider drag as the previous one. */
+  push(o: Op, coalesce = false) {
     const last = this.ops[this.ops.length - 1];
-    if (o.op === "set_level" && last?.op === "set_level") this.ops[this.ops.length - 1] = o; // slider drags coalesce
+    if (coalesce && o.op === "set_level" && last?.op === "set_level") this.ops[this.ops.length - 1] = o;
     else this.ops.push(o);
     this.undone = [];
   }
