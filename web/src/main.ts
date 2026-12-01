@@ -40,7 +40,7 @@ const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, 
 let picture: HTMLCanvasElement | null = null, vector = false;
 let box: Box = [0, 0, 1, 1];                                   // fractions of the picture
 
-const aspect = () => ($<HTMLInputElement>("freeshape").checked ? null : ASPECT);
+const aspect = () => ($<HTMLInputElement>("lockshape").checked ? ASPECT : null);
 function resetBox() { box = defaultBox(picture!.width, picture!.height, aspect()); }
 
 function drawCrop() {
@@ -67,7 +67,7 @@ function drawCrop() {
   pg.strokeRect(CARD.middle_inset * k, CARD.middle_inset * k, (CARD.w - 2 * CARD.middle_inset) * k, (CARD.h - 2 * CARD.middle_inset) * k);
   const q = quality((box[2] - box[0]) * pic.width, vector);
   const out = $("quality"), shape = boxAspect(box, pic.width, pic.height);
-  const fit = Math.abs(shape / ASPECT - 1) < 0.01 ? "" : shape > ASPECT ? " The box is wider than the window, so there will be blank strips above and below; lines that run to the edge of your box will end in open space there." : " The box is taller than the window, so there will be blank strips left and right; lines that run to the edge of your box will end in open space there.";
+  const fit = Math.abs(shape / ASPECT - 1) < 0.01 ? "" : shape > ASPECT ? " Wider than the window: blank strips above and below." : " Taller than the window: blank strips left and right.";
   out.textContent = q.message + fit; out.className = q.level === "ok" ? "ok" : "bad";
   $<HTMLButtonElement>("analyse").disabled = q.level === "block";
 }
@@ -129,7 +129,7 @@ let pendingName = "project";
     end();
     if (drew && (box[2] - box[0] < 0.03 || box[3] - box[1] < 0.03)) { resetBox(); drawCrop(); }     // a stray tap
   });
-  $("freeshape").addEventListener("change", () => { resetBox(); drawCrop(); });
+  $("lockshape").addEventListener("change", () => { resetBox(); drawCrop(); });
 }
 
 function makePattern() {

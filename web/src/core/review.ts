@@ -1,6 +1,7 @@
 // Manufacturability review of the current pattern. Every limit here is in LIMITS with its
 // evidence level; nothing is bench-validated yet (docs/MANUFACTURING.md).
 import { chamfer, paintLine } from "../engine/raster";
+import { sagitta, STAND_SAGITTA_MM } from "../engine/outline";
 import { cellGroups, chainWires, groupInfo, isWire, midpoint, type Design, type EditState, type Pt } from "./graph";
 
 export const LIMITS = {
@@ -48,7 +49,7 @@ export function review(design: Design, s: EditState): Review {
   for (const w of wires) {
     const first = byId.get(w.walls[0])!;
     if (first.free)
-      issues.push({ kind: "free_wire", at: mid(first.points), walls: w.walls, message: `Free wire, ${w.length_mm.toFixed(0)} mm: it encloses nothing and will not stand on its own` });
+      issues.push({ kind: "free_wire", at: mid(first.points), walls: w.walls, message: sagitta(first.points) >= STAND_SAGITTA_MM ? `Free wire, ${w.length_mm.toFixed(0)} mm: curved enough to stand, but it encloses nothing` : `Free wire, ${w.length_mm.toFixed(0)} mm: nearly straight, so it will not stand on its own` });
     else if (w.length_mm < LIMITS.tweezers_mm)
       issues.push({ kind: "short_wire", at: mid(first.points), walls: w.walls, message: `Wire of ${w.length_mm.toFixed(1)} mm needs tweezers` });
   }

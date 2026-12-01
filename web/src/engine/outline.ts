@@ -7,6 +7,16 @@ import type { Cell, Design, Wall } from "../core/graph";
 
 export const WINDOW_MM: [number, number] = [47.0, 36.0];      // V1 art window (centre-line of the window frame)
 export const MIN_CELL_MM2 = 3.0;                               // ASSUMED (V1): smaller cells cannot be filled
+export const MIN_WIDTH_MM = 1.1;                               // ASSUMED (V1 min gap): narrower cells cannot be filled
+export const STAND_SAGITTA_MM = 0.8;                           // ASSUMED: a free wire bowed less than this will not stand
+
+/** How far a path bows away from the straight line between its ends. */
+export function sagitta(p: Pt[]): number {
+  const [ax, ay] = p[0], [bx, by] = p[p.length - 1], dx = bx - ax, dy = by - ay, n = Math.hypot(dx, dy);
+  let m = 0;
+  for (const [x, y] of p) m = Math.max(m, n > 0 ? Math.abs((x - ax) * dy - (y - ay) * dx) / n : Math.hypot(x - ax, y - ay));
+  return m;
+}
 
 export interface Ink { data: Uint8Array; width: number; height: number; mm_per_px: number }
 
@@ -71,11 +81,16 @@ export function interpretOutline(ink: Ink, opts: { simplify_mm?: number } = {}):
     const p = chaikin(simplify(arc.pts, tol), 2, arc.island).map(([x, y]): Pt => [x * mm, y * mm]);
     walls.push({ id: `w${walls.length + 1}`, a: arc.a, b: arc.b, level: 0, closed: arc.island, free: false, length_mm: length(p), points: p });
   }
-  assignLevels(walls, sizeTree(n, area, border, mm), n);
+  // widest point of each cell: a sliver between two close lines is small however long it is
+  const dist = chamfer(wallPx, w, h), width = new Float64Array(n + 1);
+  for (let i = 0; i < dist.length; i++) if (dist[i] > width[labels[i]]) width[labels[i]] = dist[i];
+  for (let id = 1; id <= n; id++) width[id] *= 2 * mm;
+  assignLevels(walls, sizeTree(n, area, width, border, mm), n);
 
   // free strokes: ink that is not near any wall, thinned to a line
+  const default_level = Math.sqrt(MIN_CELL_MM2);
   const r = Math.round(sw * 1.5) + 1;
-  const dist = chamfer(wallPx, w, h), loose = new Uint8Array(w * h);
+  const loose = new Uint8Array(w * h);
   for (let i = 0; i < loose.length; i++) loose[i] = data[i] && dist[i] > r ? 1 : 0;
   for (const path of strokes(thin(loose, w, h), w, h)) {
     const p = chaikin(simplify(path, tol), 2).map(([x, y]): Pt => [x * mm, y * mm]);
@@ -83,10 +98,13 @@ export function interpretOutline(ink: Ink, opts: { simplify_mm?: number } = {}):
     if (len < 1) continue;
     const [mx, my] = path[path.length >> 1];
     const cell = labels[Math.min(h - 1, Math.floor(my)) * w + Math.min(w - 1, Math.floor(mx))];
-    walls.push({ id: `w${walls.length + 1}`, a: cell, b: cell, level: len / 3, closed: false, free: true, length_mm: len, points: p });
+    // A curved wire stands on its edge; a straight one falls over. Lines that cannot stand
+    // start hidden (just below the default level) and come back with the slider or a tap.
+    const stands = sagitta(p) >= STAND_SAGITTA_MM && len >= 5;
+    const level = stands ? len / 3 : Math.min(len / 3, default_level * 0.99);
+    walls.push({ id: `w${walls.length + 1}`, a: cell, b: cell, level, closed: false, free: true, length_mm: len, points: p });
   }
 
-  const default_level = Math.sqrt(MIN_CELL_MM2);
   return {
     schema: "design-graph/0.3", kind: "outline",
     window_mm: [w * mm, h * mm], cells, walls, default_level,
@@ -106,24 +124,29 @@ type Merge = [a: number, b: number, id: number, level: number];
 
 /** Merge the smallest cell into the neighbour with the longest shared border, repeatedly.
  *  level = sqrt(area of the absorbed cell in mm2), kept non-decreasing. */
-function sizeTree(n: number, areaPx: Float64Array, border: Map<number, number>[], mm: number): Merge[] {
-  const area = new Map<number, number>(), nb = new Map<number, Map<number, number>>();
-  for (let i = 1; i <= n; i++) { area.set(i, areaPx[i] * mm * mm); nb.set(i, new Map(border[i])); }
+function sizeTree(n: number, areaPx: Float64Array, widthMm: Float64Array, border: Map<number, number>[], mm: number): Merge[] {
+  // "size" of a cell in mm: sqrt(area), or less if the cell is narrower than the minimum
+  // width, scaled so a cell exactly at the minimum width sits exactly at the default level
+  const K = Math.sqrt(MIN_CELL_MM2) / MIN_WIDTH_MM;
+  const area = new Map<number, number>(), wid = new Map<number, number>(), nb = new Map<number, Map<number, number>>();
+  for (let i = 1; i <= n; i++) { area.set(i, areaPx[i] * mm * mm); wid.set(i, widthMm[i]); nb.set(i, new Map(border[i])); }
+  const size = (i: number) => Math.min(Math.sqrt(area.get(i)!), K * wid.get(i)!);
   const merges: Merge[] = [];
   let next = n + 1, level = 0;
   while (area.size > 1) {
     let s = -1;
-    for (const [i, a] of area) if (nb.get(i)!.size && (s < 0 || a < area.get(s)!)) s = i;
+    for (const i of area.keys()) if (nb.get(i)!.size && (s < 0 || size(i) < size(s))) s = i;
     if (s < 0) break;
     let t = -1, best = -1;
     for (const [m, len] of nb.get(s)!) if (len > best) { best = len; t = m; }
-    level = Math.max(level, Math.sqrt(area.get(s)!));
+    level = Math.max(level, size(s));
     const id = next++, joined = new Map<number, number>();
     for (const k of [s, t]) {
       for (const [m, len] of nb.get(k)!) if (m !== s && m !== t) { joined.set(m, (joined.get(m) ?? 0) + len); nb.get(m)!.delete(k); }
       nb.delete(k);
     }
-    area.set(id, area.get(s)! + area.get(t)!); area.delete(s); area.delete(t);
+    area.set(id, area.get(s)! + area.get(t)!); wid.set(id, Math.max(wid.get(s)!, wid.get(t)!));
+    area.delete(s); area.delete(t); wid.delete(s); wid.delete(t);
     nb.set(id, joined);
     for (const [m, len] of joined) nb.get(m)!.set(id, len);
     merges.push([s, t, id, level]);

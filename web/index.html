@@ -24,12 +24,12 @@
     </section>
 
     <section id="crop" hidden>
-      <p>Drag a box around the illustration. Drag the round handle in its middle to move it. What is inside the box is exactly what goes in the card's art window (47 × 36 mm): it is scaled evenly, never stretched.</p>
+      <p>Drag a box around the part you want, any shape. Drag the round handle in its middle to move it. The preview shows how it will sit in the card's art window: scaled evenly, centred, never stretched.</p>
       <div class="croprow">
         <div id="cropstage"><canvas id="cropcanvas"></canvas></div>
         <figure id="cropfig"><canvas id="croppreview" width="254" height="356"></canvas><figcaption>How it will sit on the card</figcaption></figure>
       </div>
-      <label class="check"><input id="freeshape" type="checkbox" /> My picture's frame is a different shape: let me draw any box and fit it inside the window (blank margins)</label>
+      <label class="check"><input id="lockshape" type="checkbox" /> Lock the box to the card window's shape (47 × 36), so the picture fills the window edge to edge</label>
       <p id="quality" role="status"></p>
       <div class="row">
         <button id="analyse" class="btn primary">Make the pattern</button>

@@ -123,8 +123,10 @@ describe("editing", () => {
     const wires = chainWires(design, state);
     expect(wires.filter((w) => w.length_mm > 60).length).toBe(1);  // the body outline is one wire
     const rv = review(design, state);
-    expect(rv.cells).toBe(5); expect(rv.free).toBe(2);
-    expect(rv.issues.filter((i) => i.kind === "free_wire").length).toBe(2);
+    // the straight mouth cannot stand and starts hidden; the curved open wing outline stays
+    expect(rv.cells).toBe(5); expect(rv.free).toBe(1);
+    expect(rv.issues.filter((i) => i.kind === "free_wire").length).toBe(1);
+    expect(review(design, replay(design, [{ op: "set_level", level: 0 }])).free).toBe(2);
     expect(rv.issues.some((i) => i.kind === "small_cell")).toBe(false);
     const few = review(design, replay(design, [{ op: "set_level", level: 4 }]));   // eyes absorbed
     expect(few.cells).toBe(3);
@@ -136,6 +138,10 @@ describe("editing", () => {
     const one: Ink = { data: d, width: W, height: H, mm_per_px: MM };
     const { design, state } = derive(one, [{ op: "set_level", level: 0 }]);
     expect(review(design, state).issues.some((i) => i.kind === "narrow_cell")).toBe(true);
+    // ...and at the default detail the sliver is already merged away, although its area is 13 mm2
+    const def = derive(one, []);
+    expect(review(def.design, def.state).issues.some((i) => i.kind === "narrow_cell")).toBe(false);
+    expect(review(def.design, def.state).cells).toBe(review(design, state).cells - 1);
   });
   it("round-trips a project file and keeps history honest", () => {
     const ops: Op[] = [{ op: "set_level", level: 2 }];
@@ -192,10 +198,10 @@ describe("kit", () => {
     expect(wires.map((w) => w.n)).toEqual(wires.map((_, i) => i + 1));
     expect(wires[0].length_mm).toBeGreaterThanOrEqual(wires[wires.length - 1].length_mm);
     expect(wires[0].kind).toBe("loop");                               // the body outline
-    expect(wires.filter((w) => w.kind === "free").length).toBe(2);
+    expect(wires.filter((w) => w.kind === "free").length).toBe(1);
     const text = cutList("t", wires);
     expect(text).toContain("Outer frame"); expect(text.match(/^  W\d+/gm)!.length).toBe(wires.length);
     expect(text).toMatch(/Window frame\s+166\.0 mm/);
-    expect(reportText("t", review(design, state), wires, [])).toContain("Free wires (enclose nothing, will not stand alone) ... 2");
+    expect(reportText("t", review(design, state), wires, [])).toContain("Free wires (enclose nothing, will not stand alone) ... 1");
   });
 });
