@@ -12,6 +12,8 @@ main { padding:16px; max-width:1200px; margin:0 auto; }
 select { font:inherit; padding:8px; min-height:44px; }
 #editor { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:16px; margin-top:16px; }
 #editor[hidden] { display:none; }
+#crop { margin-top:16px; } #cropstage { max-width:560px; margin-bottom:12px; touch-action:none; }
+#cropcanvas { display:block; width:100%; height:auto; border:1px solid var(--line); cursor:crosshair; }
 @media (max-width: 800px) { #editor { grid-template-columns:1fr; } }
 #stage { position:relative; border:3px solid var(--wire); border-radius:4px; background:var(--panel); touch-action:manipulation; align-self:start; }
 #stage canvas { display:block; width:100%; height:auto; }

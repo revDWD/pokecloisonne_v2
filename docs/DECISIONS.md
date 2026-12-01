@@ -17,17 +17,26 @@ Dated 2026-12-01 unless noted. "Evidence" says what the decision rests on.
 | D9 | Cells carry a colour; the editor's default view is the filled design | People judge a pattern by the filled picture; the colour falls out of segmentation for free | Partly: V1 chose "wires only" for the kit. Whether the kit includes a colour plan is Q3 |
 | D10 | No difficulty score or minutes in the editor until builds have been timed; show counts and rule checks | Manufacturing review: every score is an uncalibrated heuristic, zero timed builds | Yes: V1 used a ceiling of 75 |
 
-## Waiting for the owner
+## Taken at the pivot (2026-12-01, owner's direction and what follows from it)
 
-These are the owner's to decide. Work continues on everything that does not depend on them.
+| # | Decision | Evidence |
+|---|---|---|
+| D11 | **Input is outline artwork.** Workflow: upload outline, review, edit, manufacturability review, kit. Colour interpretation is a research side line; nothing depends on it. Subject segmentation, click-to-segment models, hosted labelling and card lookup leave the roadmap | Owner's decision. Supported by: V1 and the colour experiment both fell short on real cards; a real high-resolution outline gave a clean 28-wire pattern in 0.6 s with no model (`INTERPRETATION.md`, A2) |
+| D12 | An outline becomes **cells and walls**, not traced centre lines: cells are the enclosed areas, walls the shared boundaries, plus free strokes. Detail level is cell size | Same design graph and editor as before, so nothing was thrown away; avoids V1's skeleton spurs and kinks by construction; merge-by-size keeps eyes with the face. Unit-tested on original art |
+| D13 | **Proposed, needs the owner's yes:** run the outline route, the review and the kit in the browser, in TypeScript, and deploy a static site with no API and no Container | The outline route is about 250 lines of thresholding, labelling and tracing. Most of V1's 4,000 lines of cleaning repair skeleton artefacts that D12 does not produce. Result: $0, nothing uploaded (V1's original rule holds again), no cold starts. Cost: a port, and V1's Python review becomes a specification instead of running code. This supersedes D5 and D8's Container if accepted |
+
+D1 and D2 now describe the colour experiment only. D3, D4, D6, D7 (as content and rules to
+carry over), D9 and D10 stand.
+
+## Waiting for the owner
 
 | # | Question | Why it matters | Default if unanswered |
 |---|---|---|---|
-| Q1 | V1's rule was "free and private, nothing uploaded". A hosted site receives the image. Is stateless processing (image sent, analysed, never stored) acceptable? | It decides between a Container and an in-browser engine | Yes, stateless, nothing stored, behind Access |
-| Q2 | A Container needs the Workers Paid plan, about $5 a month plus a little usage. Acceptable? | Otherwise phase 1 waits for an in-browser engine spike | Stay on phase 0 (free) until answered |
-| Q3 | Should the kit include a colour plan (numbered cells, sampled colours)? | Small to build; changes the kit contents | Include it, marked optional |
-| Q4 | May a hosted vision model label regions (eye, flame, background) when the user opts in? | Likely the best fix for "what matters in this picture"; costs about a cent an image; sends the image to a third party | No hosted models |
-| Q5 | May the site offer "pick your card" and fetch a higher-resolution image from a public card database? | Solves the 200 px problem; the artwork is third-party IP and terms are unverified | No; ask the user for a better picture |
-| Q6 | What is `transfer_jig.stl`? V1 has no part by that name (`transfer_stamp` is closest) | Kit file list | Ship `transfer_stamp` under V1's name and say so |
-| Q7 | Who uses the site: the owner, a few friends, or the public? | Access vs Turnstile, quotas, privacy note | Owner only, behind Access |
-| Q8 | Licence for this repository, and whether serving a GPL OpenSCAD wasm build from the site is acceptable | Blocks outside contributions and D6 | No licence; D6 stays planned |
+| Q1 | D13: static site with everything in the browser, or keep a Python engine in a Container (about $5 to 9 a month, images are sent to it and not stored)? | Decides the next milestone's shape | Static, in the browser |
+| Q2 | Should the kit include a colour plan? With outline input there are no sampled colours; it would be a numbered blank map the user can colour in the editor | Kit contents; a colour picker per cell in the editor | Numbered blank map only |
+| Q3 | What is `transfer_jig.stl`? V1 has no part by that name (`transfer_stamp` is closest) | Kit file list | Ship `transfer_stamp` under V1's name and say so |
+| Q4 | Who uses the site: the owner, a few friends, or the public? | Access vs open; what the upload notice says about third-party outlines | Owner only, behind Access |
+| Q5 | Licence for this repository, and whether serving a GPL OpenSCAD wasm build from the site is acceptable | Blocks outside contributions and D6 | No licence; D6 stays planned |
+
+Closed by the pivot: stateless upload of card photos (moot under D13), hosted vision models
+(not needed), fetching higher-resolution card images (not needed; the user brings an outline).

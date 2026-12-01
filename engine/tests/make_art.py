@@ -26,6 +26,19 @@ def blob_creature(w=640, h=490, noise=6, seed=1):
     return img, m
 
 
+def blob_outline(w=1280, h=980):
+    """The same creature as a line drawing (lines 5 px), with a mouth that encloses nothing."""
+    _, m = blob_creature(640, 490, noise=0)
+    img = np.full((h, w, 3), 255, np.uint8)
+    for mask in m.values():
+        big = cv2.resize(mask.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST)
+        cs, _h = cv2.findContours(big, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        cv2.drawContours(img, cs, -1, (0, 0, 0), 5, cv2.LINE_AA)
+    cv2.line(img, (540, 240), (660, 240), (0, 0, 0), 5, cv2.LINE_AA)     # horizon is absent: one background
+    cv2.ellipse(img, (600, 430), (60, 30), 0, 20, 160, (0, 0, 0), 5, cv2.LINE_AA)   # mouth
+    return img
+
+
 if __name__ == "__main__":
     import sys
-    cv2.imwrite(sys.argv[1] if len(sys.argv) > 1 else "blob_creature.png", blob_creature()[0])
+    cv2.imwrite(sys.argv[1] if len(sys.argv) > 1 else "blob_creature.png", blob_outline())

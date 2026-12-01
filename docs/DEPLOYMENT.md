@@ -21,6 +21,10 @@ pokecloisonne.abbydavid.com
 
 ## Phases
 
+**After the pivot:** if the outline route is ported to the browser (`DECISIONS.md`, D13), phase 0
+is the whole product and phases 1 and 3's Container never happen: a static site, $0, nothing
+uploaded. The table below is the fallback if the engine stays in Python.
+
 | Phase | What | Cost |
 |---|---|---|
 | 0 | Static editor on the custom domain, behind Cloudflare Access (owner only). Demo and project files work; uploads do not | $0 |

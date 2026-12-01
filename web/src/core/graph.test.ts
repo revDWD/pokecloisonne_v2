@@ -3,7 +3,7 @@ import { cellGroups, History, validate, isWire, levelStops, replay, stats, type 
 
 // three cells in a row: 1 | 2 | 3 ; the 1|2 wall is weak, the 2|3 wall strong
 const design = {
-  schema: "design-graph/0.1", window_mm: [30, 10], default_level: 1, max_level: 5,
+  schema: "design-graph/0.2", kind: "outline", window_mm: [30, 10], default_level: 1, max_level: 5,
   cells: [
     { id: 1, color: "#ff0000", area_mm2: 100, centroid: [5, 5] },
     { id: 2, color: "#0000ff", area_mm2: 100, centroid: [15, 5] },
@@ -27,7 +27,9 @@ describe("design graph", () => {
   });
   it("reports assumed-limit problems", () => {
     const st = stats(design, replay(design, []));
-    expect(st).toMatchObject({ wires: 1, cells: 2, wire_mm: 4, short_wires: ["w002"], small_cells: [3] });
+    expect(st).toMatchObject({ wires: 1, cells: 2, wire_mm: 4, short_wires: ["w002"], small_cells: [3], free: 0 });
+    const d = { ...design, walls: [...design.walls, { id: "f", a: 2, b: 2, level: 9, free: true, closed: false, length_mm: 8, points: [[12, 2], [18, 2]] }] } as unknown as Design;
+    expect(stats(d, replay(d, []))).toMatchObject({ free: 1, dangling: [] });   // a free stroke is not an error
   });
   it("chains walls through two-way junctions into one wire", () => {
     const d = { ...design, walls: [
@@ -37,8 +39,9 @@ describe("design graph", () => {
     ] } as unknown as Design;
     expect(stats(d, replay(d, [])).wires).toBe(1);                       // c is off: a+b is one 7 mm wire
     const all = stats(d, replay(d, [{ op: "set_level", level: 0 }]));
-    expect(all.wires).toBe(3);                                           // T junction: three wires
-    expect(all.short_wires.sort()).toEqual(["a", "b", "c"]);
+    expect(all.wires).toBe(2);                                           // T junction: a+b runs through, c butts
+    expect(all.short_wires).toEqual(["c"]);
+    expect(all.short_count).toBe(1);
   });
   it("has one slider stop per level and undo/redo with coalesced slider drags", () => {
     expect(levelStops(design)).toEqual([0, 0.5, 5]);

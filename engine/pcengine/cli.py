@@ -33,7 +33,7 @@ def render_preview(design, level=None, scale=14):
     img = cv2.resize(lut[lab], (W, H), interpolation=cv2.INTER_NEAREST)
     for w in wires:
         pts = (np.array(w["points"]) * scale).round().astype(np.int32)
-        cv2.polylines(img, [pts], False, (40, 150, 190), max(2, round(0.28 * scale)), cv2.LINE_AA)
+        cv2.polylines(img, [pts], False, (40, 40, 40) if design.get("kind") == "outline" else (40, 150, 190), max(2, round(0.28 * scale)), cv2.LINE_AA)
     return img, len(wires), len(acc)
 
 
@@ -43,6 +43,7 @@ def main(argv=None):
     p = sub.add_parser("interpret", help="artwork -> design graph JSON")
     p.add_argument("image")
     p.add_argument("-o", "--out", default="design.json")
+    p.add_argument("--mode", default="outline", choices=["outline", "colour"])
     p.add_argument("--layout", default="classic", choices=sorted(LAYOUTS))
     p.add_argument("--art-box", help="x0,y0,x1,y1 as fractions of the picture")
     p.add_argument("--max-cells", type=int, default=60)
@@ -52,7 +53,7 @@ def main(argv=None):
     if img is None:
         sys.exit("cannot read image: %s" % a.image)
     box = tuple(float(v) for v in a.art_box.split(",")) if a.art_box else None
-    d = interpret(img, InterpretOptions(layout=a.layout, art_box=box, max_cells=a.max_cells))
+    d = interpret(img, InterpretOptions(mode=a.mode, layout=a.layout, art_box=box, max_cells=a.max_cells))
     with open(a.out, "w") as f:
         json.dump(d, f, separators=(",", ":"))
     print("%d base cells, %d walls -> %s" % (len(d["cells"]), len(d["walls"]), a.out))

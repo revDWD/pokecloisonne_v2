@@ -22,6 +22,7 @@ from .layout import WINDOW_MM, art_box_px
 
 @dataclass
 class InterpretOptions:
+    mode: str = "outline"            # "outline" (line drawing, the primary route) or "colour" (experimental)
     layout: str = "classic"          # key of layout.LAYOUTS; "art" = the picture is the illustration
     art_box: tuple = None            # (x0, y0, x1, y1) fractions of the picture; overrides layout
     work_width: int = 640            # px the art window is resampled to
@@ -36,6 +37,11 @@ class InterpretOptions:
 def interpret(image_bgr, options=None):
     """image_bgr: HxWx3 uint8. Returns a JSON-serialisable design graph (see docs/DESIGN_GRAPH.md)."""
     o = options or InterpretOptions()
+    if o.mode == "outline":
+        from .outline import interpret_outline
+        return interpret_outline(image_bgr, o)
+    if o.mode != "colour":
+        raise ValueError("mode must be outline or colour")
     if (image_bgr is None or image_bgr.ndim != 3 or image_bgr.shape[2] != 3
             or image_bgr.dtype != np.uint8):
         raise ValueError("expected an 8-bit 3-channel colour image")
@@ -80,7 +86,7 @@ def interpret(image_bgr, options=None):
         p = arcmod.chaikin(arcmod.simplify(pts, o.simplify_mm / mm), 2, island) * mm
         length = float(np.sum(np.hypot(*np.diff(p, axis=0).T)))
         walls.append({"id": "w%03d" % (len(walls) + 1), "a": a, "b": b,
-                      "closed": bool(island), "length_mm": round(length, 2),
+                      "closed": bool(island), "free": False, "length_mm": round(length, 2),
                       "points": np.round(p, 3).tolist()})
     _assign_levels(walls, tree, n)
 
@@ -89,7 +95,8 @@ def interpret(image_bgr, options=None):
     default_level = tree.merges[min(k, len(tree.merges) - 1)][3] if k >= 0 and tree.merges else 0.0
     ok, png = cv2.imencode(".png", base.astype(np.uint8))
     return {
-        "schema": "design-graph/0.1",
+        "schema": "design-graph/0.2",
+        "kind": "colour",
         "window_mm": [round(w * mm, 2), round(h * mm, 2)],
         "source": {"image_px": [W, H], "art_box_px": [x0, y0, x1, y1],
                    "art_box": [round(x0 / W, 5), round(y0 / H, 5), round(x1 / W, 5), round(y1 / H, 5)], "layout": o.layout,

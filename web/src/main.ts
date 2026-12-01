@@ -13,19 +13,67 @@ const history = new History();
 
 const status = (t: string) => { $("status").textContent = t; };
 
+// ---- step 2: the user marks the illustration -------------------------------------
+let pending: File | null = null;
+let box: [number, number, number, number] = [0, 0, 1, 1];      // fractions of the picture
+
+function drawCrop() {
+  const c = $<HTMLCanvasElement>("cropcanvas");
+  const g = c.getContext("2d")!;
+  g.drawImage(original!, 0, 0, c.width, c.height);
+  const [x0, y0, x1, y1] = box.map((v, i) => v * (i % 2 ? c.height : c.width));
+  g.fillStyle = "rgba(0,0,0,.45)";
+  g.beginPath(); g.rect(0, 0, c.width, c.height); g.rect(x0, y0, x1 - x0, y1 - y0); g.fill("evenodd");
+  g.strokeStyle = "#e3b341"; g.lineWidth = Math.max(2, c.width / 300); g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+}
+
+async function chooseFile(file: File) {
+  try { original = await createImageBitmap(file); } catch { status("That file is not a picture this browser can read."); return; }
+  pending = file;
+  const c = $<HTMLCanvasElement>("cropcanvas");
+  const s = Math.min(1, 1200 / original.width);
+  c.width = Math.round(original.width * s); c.height = Math.round(original.height * s);
+  box = [0, 0, 1, 1];
+  $("editor").hidden = true; $("crop").hidden = false;
+  status("");
+  drawCrop();
+}
+
+{
+  const c = $<HTMLCanvasElement>("cropcanvas");
+  let start: [number, number] | null = null;
+  const at = (e: PointerEvent): [number, number] => {
+    const r = c.getBoundingClientRect();
+    return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))];
+  };
+  c.addEventListener("pointerdown", (e) => { start = at(e); c.setPointerCapture(e.pointerId); });
+  c.addEventListener("pointermove", (e) => {
+    if (!start) return;
+    const p = at(e);
+    box = [Math.min(start[0], p[0]), Math.min(start[1], p[1]), Math.max(start[0], p[0]), Math.max(start[1], p[1])];
+    drawCrop();
+  });
+  c.addEventListener("pointerup", () => {
+    start = null;
+    if (box[2] - box[0] < 0.03 || box[3] - box[1] < 0.03) { box = [0, 0, 1, 1]; drawCrop(); }   // a stray tap
+  });
+}
+
 async function interpretFile(file: File) {
-  status("Analysing the artwork…");
+  status("Reading the drawing…");
   const body = new FormData();
   body.append("image", file);
-  body.append("layout", $<HTMLSelectElement>("layout").value);
+  body.append("mode", $<HTMLSelectElement>("mode").value);
+  body.append("layout", "art");
+  body.append("art_box", box.map((v) => v.toFixed(5)).join(","));
   try {
     const r = await fetch("/api/interpret", { method: "POST", body });
     if (!r.ok) throw new Error((await r.json().catch(() => null))?.detail ?? `engine answered ${r.status}`);
-    original = await createImageBitmap(file);
     await load(await r.json(), []);
+    $("crop").hidden = true;
     status("");
   } catch (e) {
-    status(`Could not analyse that picture: ${(e as Error).message}. Is the engine running?`);
+    status(`Could not make a pattern from that picture: ${(e as Error).message}. Is the engine running?`);
   }
 }
 
@@ -131,10 +179,10 @@ function render() {
   $<HTMLInputElement>("detail").value = String(stops.length - 1 - (idx < 0 ? stops.length - 1 : idx));
   $("stats").innerHTML =
     `<dt>Wires</dt><dd>${st.wires}</dd><dt>Wire length</dt><dd>${st.wire_mm.toFixed(0)} mm</dd>` +
-    `<dt>Colour cells</dt><dd>${st.cells}</dd><dt>Your changes</dt><dd>${s.overrides.size}</dd>`;
+    `<dt>Cells</dt><dd>${st.cells}</dd><dt>Free strokes</dt><dd>${st.free}</dd><dt>Your changes</dt><dd>${s.overrides.size}</dd>`;
   const issues: string[] = [];
   if (st.small_cells.length) issues.push(`${st.small_cells.length} cell(s) under 3 mm² may be too small to fill`);
-  if (st.short_wires.length) issues.push(`${st.short_wires.length} wire(s) under 5 mm need tweezers (red)`);
+  if (st.short_wires.length) issues.push(`${st.short_count} wire(s) under 5 mm need tweezers (red)`);
   if (st.dangling.length) issues.push(`${st.dangling.length} wire(s) separate nothing (red): the cells on both sides are joined elsewhere`);
   $("issues").replaceChildren(...issues.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
   $<HTMLButtonElement>("undo").disabled = !history.canUndo;
@@ -144,11 +192,14 @@ function render() {
 
 $<HTMLInputElement>("file").addEventListener("change", (e) => {
   const f = (e.target as HTMLInputElement).files?.[0];
-  if (f) void interpretFile(f);
+  if (f) void chooseFile(f);
 });
+$("analyse").addEventListener("click", () => { if (pending) void interpretFile(pending); });
+$("whole").addEventListener("click", () => { box = [0, 0, 1, 1]; drawCrop(); });
 $("demo").addEventListener("click", async () => {
   original = await createImageBitmap(await (await fetch("/demo/blob_creature.png")).blob());
   await load(await (await fetch("/demo/design.json")).json(), []);
+  $("crop").hidden = true;
 });
 $<HTMLInputElement>("open").addEventListener("change", async (e) => {
   const f = (e.target as HTMLInputElement).files?.[0];
@@ -158,6 +209,7 @@ $<HTMLInputElement>("open").addEventListener("change", async (e) => {
     if (p.format !== "pokecloisonne-project/0.1") throw new Error("not a PokeCloisonne project file");
     original = null;
     await load(p.design, p.ops);
+    $("crop").hidden = true;
     status("Project opened. The original picture is not stored in project files.");
   } catch (err) { status(`Could not open that file: ${(err as Error).message}`); }
 });

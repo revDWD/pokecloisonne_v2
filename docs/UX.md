@@ -4,10 +4,10 @@ Full design with wireframes: `research/ux.md`. This page is what was adopted.
 
 ## Flow
 
-1. **Upload.** Check resolution immediately; say what a better picture would be.
-2. **Confirm the illustration.** Four corner handles on the card, a draggable art box. (planned)
-3. **Point at the subject.** One click or a box; accept, or tap to correct. (planned)
-4. **Draft.** One slider, "Fewer wires / More detail", with wire count, length and cell count. (built)
+1. **Upload an outline.** Check resolution immediately; say what a better picture would be.
+2. **Mark the illustration.** Drag a box. (built; no perspective correction)
+3. ~~Point at the subject.~~ Dropped with the pivot: an outline needs no subject detection.
+4. **Pattern.** One slider, "Fewer wires / More detail", with wire count, length and cell count. (built)
 5. **Edit.** On the same canvas. (first operations built)
 6. **Review.** Blocking problems stop kit generation; hard ones only inform. (planned)
 7. **Kit.** Per-part progress, then download. (planned)
@@ -29,8 +29,9 @@ Steps 4 to 6 are modes of one canvas, not separate pages.
 
 Freehand drawing of new wires, vertex editing, lasso selection, a mask paint tool, accounts,
 phone-first editing, a bench-time estimate in minutes. Each is either a trap for a non-expert
-or needs calibration data that does not exist. "Add a wire" and "split a cell" are required by
-the brief and come next, as constrained gestures (a stroke from wall to wall across one cell).
+or needs calibration data that does not exist. "Add a wire", "split a cell" and "close a gap" come next and are the same constrained
+gesture: a stroke from one line to another across one cell. With outline input these matter
+more than anything automatic.
 
 ## Still to design properly
 

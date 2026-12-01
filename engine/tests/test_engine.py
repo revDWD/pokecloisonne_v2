@@ -46,7 +46,7 @@ def _labels(d):
 
 def test_interpret_synthetic_creature():
     img, truth = blob_creature()
-    d = interpret(img, InterpretOptions(layout="art"))
+    d = interpret(img, InterpretOptions(mode="colour", layout="art"))
     json.dumps(d)                                            # serialisable
     lab = _labels(d)
     ids = {c["id"] for c in d["cells"]}
@@ -69,7 +69,7 @@ def test_interpret_synthetic_creature():
 
 def test_low_resolution_warns():
     img, _ = blob_creature(w=160, h=122)
-    d = interpret(img, InterpretOptions(layout="art"))
+    d = interpret(img, InterpretOptions(mode="colour", layout="art"))
     assert d["warnings"] and d["warnings"][0]["code"] == "low_resolution"
 
 
@@ -93,7 +93,7 @@ def test_forbidden_boundary_merges_last():
 
 def test_default_level_when_few_cells():
     img, _ = blob_creature()
-    d = interpret(img, InterpretOptions(layout="art", max_cells=8))
+    d = interpret(img, InterpretOptions(mode="colour", layout="art", max_cells=8))
     if len(d["cells"]) <= 20:
         assert d["default_level"] == 0.0
         assert len(set(cell_groups(d, 0.0).values())) == len(d["cells"])
@@ -104,10 +104,37 @@ def test_api_accepts_art_and_rejects_bad_input():
     from pcengine.api import app
     c = TestClient(app)
     ok, png = cv2.imencode(".png", blob_creature()[0])
-    r = c.post("/api/interpret", files={"image": ("a.png", png.tobytes(), "image/png")}, data={"layout": "art"})
+    r = c.post("/api/interpret", files={"image": ("a.png", png.tobytes(), "image/png")}, data={"layout": "art", "mode": "colour"})
     assert r.status_code == 200 and r.json()["source"]["art_box"] == [0, 0, 1, 1]
     assert c.post("/api/interpret", files={"image": ("a.png", b"junk", "image/png")}).status_code == 422
     ok, bomb = cv2.imencode(".png", np.zeros((7000, 7000), np.uint8))
     assert c.post("/api/interpret", files={"image": ("b.png", bomb.tobytes(), "image/png")}).status_code == 413
     ok, grey = cv2.imencode(".png", blob_creature()[0][:, :, 0])
-    assert c.post("/api/interpret", files={"image": ("g.png", grey.tobytes(), "image/png")}, data={"layout": "art"}).status_code == 200
+    assert c.post("/api/interpret", files={"image": ("g.png", grey.tobytes(), "image/png")}, data={"layout": "art", "mode": "colour"}).status_code == 200
+
+
+def test_outline_cells_are_the_enclosed_areas():
+    from make_art import blob_outline
+    d = interpret(blob_outline(), InterpretOptions(layout="art"))          # outline is the default mode
+    assert d["kind"] == "outline" and not d["warnings"]
+    areas = sorted(c["area_mm2"] for c in d["cells"])
+    assert len(areas) == 6                                                  # background, body, belly, wing, two eyes
+    assert 6 < areas[0] < 10 and 6 < areas[1] < 10                          # eyes: about 8 mm2 each
+    free = [w for w in d["walls"] if w["free"]]
+    assert len(free) >= 1 and all(w["a"] == w["b"] for w in free)           # the nose line encloses nothing
+    # the default keeps every cell that is big enough to fill, eyes included
+    assert len(set(cell_groups(d, d["default_level"]).values())) == 6
+    # past the eye size the eyes are absorbed into the body, not into the background
+    g = cell_groups(d, 3.0)
+    assert len(set(g.values())) == 4
+    by_area = sorted(d["cells"], key=lambda c: c["area_mm2"])
+    body = max(d["cells"], key=lambda c: (c["area_mm2"] < 400, c["area_mm2"]))
+    assert g[by_area[0]["id"]] == g[by_area[1]["id"]] == g[body["id"]]
+
+
+def test_outline_rejects_blank_and_warns_on_photos():
+    blank = np.full((200, 300, 3), 255, np.uint8)
+    d = interpret(blank, InterpretOptions(layout="art"))
+    assert len(d["cells"]) == 1 and not [w for w in d["walls"] if not w["free"]]
+    d = interpret(blob_creature()[0], InterpretOptions(layout="art"))
+    assert any(w["code"] == "not_an_outline" for w in d["warnings"])

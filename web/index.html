@@ -13,19 +13,27 @@
   </header>
   <main>
     <section id="start">
-      <p>Upload a picture of a card. You get a draft cloisonné pattern to refine: slide for more or less detail, then tap any line to switch it between wire and no wire.</p>
+      <p>Upload an outline drawing of a card or character. Mark the part to use, and you get a cloisonné pattern to refine: slide for more or less detail, then tap any line to switch it between wire and no wire.</p>
       <div class="row">
         <label class="btn primary">Choose image<input id="file" type="file" accept="image/*" hidden /></label>
-        <label>Picture shows
-          <select id="layout">
-            <option value="classic">a whole card (classic frame)</option>
-            <option value="art">just the illustration</option>
+        <label>It is
+          <select id="mode">
+            <option value="outline">an outline drawing</option>
+            <option value="colour">colour artwork (experimental)</option>
           </select>
         </label>
         <button id="demo" class="btn">Try the demo drawing</button>
         <label class="btn">Open project<input id="open" type="file" accept=".json,.pcproj" hidden /></label>
       </div>
       <p id="status" role="status"></p>
+    </section>
+    <section id="crop" hidden>
+      <p>Drag a box around the illustration (the part that goes in the card's art window).</p>
+      <div id="cropstage"><canvas id="cropcanvas"></canvas></div>
+      <div class="row">
+        <button id="analyse" class="btn primary">Make the pattern</button>
+        <button id="whole" class="btn">Use the whole picture</button>
+      </div>
     </section>
     <section id="editor" hidden>
       <div id="stage">

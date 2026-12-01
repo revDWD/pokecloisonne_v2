@@ -1,6 +1,54 @@
-# Artwork interpretation
+# From artwork to pattern
 
-## 1. What V1 does on real cards
+Since the 2026-12-01 pivot the input is an **outline drawing** (part A). Colour artwork
+(part B) is an experiment kept for reference; it is where this project learned that
+interpretation is not the product.
+
+# Part A. Outlines (the primary route)
+
+## A1. What it does
+
+```
+user's box round the illustration
+resample to 640 px wide, grey, Otsu threshold -> ink
+white areas = cells (specks under 0.2 mm2 belong to the line)
+give every ink pixel to its nearest cell     -> a partition; walls run down the middle of the ink
+trace exact shared boundaries                arcs.py
+size hierarchy: smallest cell joins the neighbour with the longest shared border
+ink far from every wall, thinned             -> free strokes
+```
+
+No model, no colour, about 0.6 s. Default detail hides only cells under 3 mm2.
+
+## A2. What was observed (software only, judged by eye)
+
+| Input | Result |
+|---|---|
+| One high-resolution outline of a classic dragon card (1588 x 2168 px, illustration about 1060 px wide), box dragged by hand | Clean. 56 cells at full detail (eye and claws present), 29 at the default; 28 wires, 391 mm after chaining. V1's hand-outline test of the same character gave 27 wires, 319 mm |
+| Five colouring-page outlines, 200 x 259 px (illustration about 130 px wide) | Unusable. Lines do not close at that size, so areas leak into each other and outlines fall apart into free strokes. The engine warns |
+| V1's own tracer on the same five | Picks the wrong art box on most (text block, title bar); geometry poor for the same resolution reason |
+
+## A3. What still goes wrong, and what it needs
+
+- **Gaps in a line** join two areas. Needs a "close gap" edit and a suggestion where two
+  line ends face each other. This is the main editing need.
+- **Low resolution.** Ask for 600 px or more across the illustration and refuse to pretend below 300.
+- **Decorative lines** (speed lines, background foliage, hatching) are still wires unless the
+  user removes them. An outline reduces the "which lines" question; it does not remove it.
+  The slider and tap-to-remove are the answer; "remove everything outside this cell" would help.
+- **Double lines and hollow lettering** make thin sliver cells. They merge by size, but the
+  wire should run down the middle of the pair, not along one side.
+- **Free strokes** attached to a wall at one end are partly swallowed by the wall's margin.
+- **Wobble and physical limits**: no curve fitting to a bend radius, no land / gap check yet.
+- **The crop is a free box.** No perspective correction; the picture is assumed upright.
+
+Source of outlines: drawings found online are someone's work (the samples carry a site
+watermark) of someone else's characters. The repository rule stands: no third-party art in
+tests, demo data or docs. For a public site the owner should decide what the upload notice says.
+
+# Part B. Colour artwork (experiment, not on the roadmap)
+
+## B1. What V1 does on real cards
 
 V1's interpreter had only ever seen synthetic flat-colour drawings with bold ink lines. On
 2026-12-01 it was run for the first time on five real card scans supplied by the owner (one
@@ -19,7 +67,7 @@ backgrounds, and at these resolutions no stroke is "bold". An independent audit 
 that a 3 degree rotation silently breaks V1's panel search (`research/v1_audit.md`).
 This is a wrong premise, not a tuning problem.
 
-## 2. What V2 does instead
+## B2. The colour-hierarchy experiment
 
 ```
 crop the illustration (layout template)      layout.py
@@ -39,7 +87,7 @@ both wings, mouth and belly of the dragon, the mouse against the forest, the pal
 against the dark field. That is a usable starting point where V1 had none. It is not yet a
 good pattern.
 
-## 3. What it gets wrong (observed)
+## B3. What it gets wrong (observed)
 
 - **Same-colour boundaries.** Orange dragon on orange fire: the body outline is partly
   missing because there is no colour step. This is the main failure.
@@ -53,7 +101,7 @@ good pattern.
   cells along the window edge. The picture is assumed upright and already cropped to the card.
 - **Flat areas are over-split at maximum detail** (60 cells are always produced).
 
-## 4. Next steps, in order of expected value
+## B4. If this is ever picked up again
 
 1. **Subject as evidence, user-confirmed.** A salient-object model (IS-Net general, tried
    locally) found the subject on two of five cards and missed on three, so it cannot be a
@@ -72,7 +120,7 @@ good pattern.
 7. **Optional model labelling** of numbered regions (eye, flame, background) to set
    importance. Hosted, so opt-in at most (Q4).
 
-## 5. Measuring progress without a reference outline
+## B5. Measuring it
 
 - Fill error against wire count: render the filled design, compare with the flattened art,
   plot against the number of wires. The knee is the target.

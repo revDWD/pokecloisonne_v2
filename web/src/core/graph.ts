@@ -4,10 +4,11 @@
 export interface Cell { id: number; color: string; area_mm2: number; centroid: [number, number] }
 export interface Wall {
   id: string; a: number; b: number; level: number;
-  closed: boolean; length_mm: number; points: [number, number][];
+  closed: boolean; free?: boolean; length_mm: number; points: [number, number][];
 }
 export interface Design {
   schema: string;
+  kind: "outline" | "colour";
   window_mm: [number, number];
   source: { image_px: [number, number]; art_box_px: [number, number, number, number]; art_box: [number, number, number, number]; layout: string; px_per_mm: number };
   cells: Cell[];
@@ -26,7 +27,7 @@ export type Op =
 
 /** Throws if a design or op list from a file is not usable. */
 export function validate(design: Design, ops: unknown): asserts ops is Op[] {
-  if (design?.schema !== "design-graph/0.1") throw new Error(`unsupported design schema ${design?.schema}`);
+  if (design?.schema !== "design-graph/0.2") throw new Error(`unsupported design schema ${design?.schema}`);
   if (!Array.isArray(design.cells) || !Array.isArray(design.walls) || !Array.isArray(ops)) throw new Error("incomplete project");
   const ids = new Set(design.cells.map((c) => c.id));
   for (const w of design.walls) if (!ids.has(w.a) || !ids.has(w.b)) throw new Error(`wall ${w.id} refers to an unknown cell`);
@@ -87,21 +88,45 @@ export const LIMITS = { min_cell_mm2: 3.0, tweezers_mm: 5.0 };
 
 export interface Wire { walls: string[]; length_mm: number }
 
-/** Chain wire walls into wires: at a junction where exactly two wire ends meet, the
- *  wire runs straight through; anywhere else (ends, T and Y junctions) wires stop. */
+/** Chain wire walls into wires. At a junction the two straightest wire ends continue
+ *  as one wire (a wire runs through a T; the stem butts against it); an end with no
+ *  partner within 60 degrees of straight stops there. */
 export function chainWires(design: Design, s: EditState): Wire[] {
   const walls = design.walls.filter((w) => isWire(w, s));
   const rep = new Map<string, string>(walls.map((w) => [w.id, w.id]));
   const find = (i: string): string => { while (rep.get(i)! !== i) i = rep.get(i)!; return i; };
-  const ends = new Map<string, string[]>();
+  type End = { wall: string; dir: [number, number] };
+  const ends = new Map<string, End[]>();
+  const heading = (pts: [number, number][], from: number, step: number): [number, number] => {
+    // direction leaving the junction, measured about 1 mm along the wall
+    const p0 = pts[from];
+    let i = from + step, d = 0;
+    while (i + step >= 0 && i + step < pts.length && (d = Math.hypot(pts[i][0] - p0[0], pts[i][1] - p0[1])) < 1) i += step;
+    d = Math.hypot(pts[i][0] - p0[0], pts[i][1] - p0[1]) || 1;
+    return [(pts[i][0] - p0[0]) / d, (pts[i][1] - p0[1]) / d];
+  };
   for (const w of walls) {
-    if (w.closed) continue;
-    for (const p of [w.points[0], w.points[w.points.length - 1]]) {
-      const k = p.join(",");
-      ends.set(k, [...(ends.get(k) ?? []), w.id]);
+    if (w.closed || w.points.length < 2) continue;
+    const n = w.points.length - 1;
+    for (const [at, step] of [[0, 1], [n, -1]] as const) {
+      const k = w.points[at].join(",");
+      ends.set(k, [...(ends.get(k) ?? []), { wall: w.id, dir: heading(w.points, at, step) }]);
     }
   }
-  for (const ids of ends.values()) if (ids.length === 2) rep.set(find(ids[1]), find(ids[0]));
+  for (const list of ends.values()) {
+    const pairs: [number, number, number][] = [];
+    for (let i = 0; i < list.length; i++)
+      for (let j = i + 1; j < list.length; j++)
+        pairs.push([list[i].dir[0] * list[j].dir[0] + list[i].dir[1] * list[j].dir[1], i, j]);   // -1 = straight through
+    pairs.sort((x, y) => x[0] - y[0]);
+    const taken = new Set<number>();
+    for (const [dot, i, j] of pairs) {
+      if (taken.has(i) || taken.has(j)) continue;
+      if (list.length > 2 && dot > -0.5) break;
+      taken.add(i); taken.add(j);
+      if (find(list[i].wall) !== find(list[j].wall)) rep.set(find(list[j].wall), find(list[i].wall));
+    }
+  }
   const out = new Map<string, Wire>();
   for (const w of walls) {
     const r = find(w.id);
@@ -115,8 +140,10 @@ export function chainWires(design: Design, s: EditState): Wire[] {
 export interface Stats {
   wires: number; wire_mm: number; cells: number;
   short_wires: string[];      // wall ids of wires shorter than the tweezers limit
+  short_count: number;        // how many wires that is
   small_cells: number[];      // group ids below the minimum fillable area
   dangling: string[];         // wire walls with the same cell on both sides: they separate nothing
+  free: number;               // free strokes (mouth lines, whiskers) kept as wire
 }
 
 export function stats(design: Design, s: EditState): Stats {
@@ -129,8 +156,10 @@ export function stats(design: Design, s: EditState): Stats {
     wire_mm: wires.reduce((t, w) => t + w.length_mm, 0),
     cells: info.size,
     short_wires: wires.filter((w) => w.length_mm < LIMITS.tweezers_mm).flatMap((w) => w.walls),
+    short_count: wires.filter((w) => w.length_mm < LIMITS.tweezers_mm).length,
     small_cells: [...info.values()].filter((g) => g.area_mm2 < LIMITS.min_cell_mm2).map((g) => g.id),
-    dangling: walls.filter((w) => groups.get(w.a) === groups.get(w.b)).map((w) => w.id),
+    dangling: walls.filter((w) => !w.free && groups.get(w.a) === groups.get(w.b)).map((w) => w.id),
+    free: walls.filter((w) => w.free).length,
   };
 }
 
