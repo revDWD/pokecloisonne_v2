@@ -93,4 +93,8 @@ message whether the change was software-checked only.
   right; what remains is refinement. Changes made from that feedback are in `docs/UX.md`
   ("From first use"). Patterns still need cleanup and manufacturability tuning before the
   owner would generate fixtures from them: curve fitting and simplification are next.
+- 2026-12, second round: custom crop is the default; bend-aware smoothing
+  (`web/src/engine/smooth.ts`), crossing and tight-curve checks (`web/src/core/checks.ts`,
+  `review.ts`) and default cleanup are in. `findPinches` exists but is not used yet.
+  The owner's measure of progress is fewer edits from "very close" to "ready".
 - Waiting on the owner: `docs/DECISIONS.md` Q-list.

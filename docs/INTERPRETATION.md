@@ -30,6 +30,20 @@ No model, no colour, about 0.6 s. Default detail hides only cells under 3 mm2.
 | One outline at 153 x 198 px | Refused at the crop step (selection 95 px wide) |
 | V1's own tracer on the same five | Picks the wrong art box on most (text block, title bar); geometry poor for the same resolution reason |
 
+## A2b. Smoothing and cleanup (2026-12)
+
+Walls are smoothed by `web/src/engine/smooth.ts`: resample, low-pass, relax curves below
+0.8 mm radius, keep turns sharper than 55 degrees as deliberate folds, never move a point more
+than 0.3 mm from the traced line, never move a junction. If two smoothed walls cross, both
+fall back to the plain traced line. Cleanup at the default detail: a cell narrower than
+1.1 mm merges like a small cell; a free line that bows less than 0.5 mm or is under 4 mm
+starts hidden because it would not stand. All thresholds are assumptions.
+
+Same three outlines, same crops, default detail, before and after: 41 to 38 wires and 486 to
+472 mm; 60 to 43 wires and 699 to 552 mm; 34 to 30 wires and 562 to 495 mm. Narrow-cell
+warnings went from several per drawing to none. Known cost: a small mouth line can start
+hidden and needs one tap to bring back.
+
 ## A3. What still goes wrong, and what it needs
 
 - **Gaps in a line** join two areas. Needs a "close gap" edit and a suggestion where two

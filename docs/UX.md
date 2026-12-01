@@ -58,3 +58,10 @@ share of suggestions accepted; undo ratio. Kept locally unless the owner decides
 
 Wording rule from this feedback: name things for what the maker gets (kit, pattern, cut list),
 not for the file format. Checks stay quiet until asked for.
+
+## Second round of use (owner feedback, 2026-12)
+
+Custom-shape crop is now the default, with the lock to the window's shape as the option; the
+live card preview is what gives confidence. The slider and tap-to-toggle are the core of the
+editor and stay as they are. The owner's test for progress: fewer edits between "very close"
+and "ready". Work goes into the generated pattern (smoothing, cleanup) before new editor tools.

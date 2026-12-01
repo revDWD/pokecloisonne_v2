@@ -3,12 +3,14 @@
 // and this runs again, so there is one mechanism for the original lines and for edits.
 import { chaikin, length, simplify, traceArcs, type Pt } from "./arcs";
 import { chamfer, label4, nearestFill, thin } from "./raster";
+import { smoothPath } from "./smooth";
+import { findCrossings } from "../core/checks";
 import type { Cell, Design, Wall } from "../core/graph";
 
 export const WINDOW_MM: [number, number] = [47.0, 36.0];      // V1 art window (centre-line of the window frame)
 export const MIN_CELL_MM2 = 3.0;                               // ASSUMED (V1): smaller cells cannot be filled
 export const MIN_WIDTH_MM = 1.1;                               // ASSUMED (V1 min gap): narrower cells cannot be filled
-export const STAND_SAGITTA_MM = 0.8;                           // ASSUMED: a free wire bowed less than this will not stand
+export const STAND_SAGITTA_MM = 0.5;                           // ASSUMED: a free wire bowed less than this will not stand
 
 /** How far a path bows away from the straight line between its ends. */
 export function sagitta(p: Pt[]): number {
@@ -69,7 +71,7 @@ export function interpretOutline(ink: Ink, opts: { simplify_mm?: number } = {}):
     cells.push({ id, color: dark[id] > area[id] / 2 ? "#2b2b2b" : tint(id), area_mm2: area[id] * mm * mm, centroid: [(sx[id] / area[id]) * mm, (sy[id] / area[id]) * mm] });
 
   const arcs = traceArcs(labels, w, h);
-  const walls: Wall[] = [];
+  const walls: Wall[] = [], rough: { pts: Pt[]; island: boolean }[] = [];
   const wallPx = new Uint8Array(w * h);
   const border: Map<number, number>[] = Array.from({ length: n + 1 }, () => new Map());
   for (const arc of arcs) {
@@ -78,8 +80,21 @@ export function interpretOutline(ink: Ink, opts: { simplify_mm?: number } = {}):
     const len = length(arc.pts);
     border[arc.a].set(arc.b, (border[arc.a].get(arc.b) ?? 0) + len);
     border[arc.b].set(arc.a, (border[arc.b].get(arc.a) ?? 0) + len);
-    const p = chaikin(simplify(arc.pts, tol), 2, arc.island).map(([x, y]): Pt => [x * mm, y * mm]);
+    // bend-aware smoothing: wobble goes, deliberate corners and the junction ends stay
+    const p = smoothPath(arc.pts.map(([x, y]): Pt => [x * mm, y * mm]), arc.island);
     walls.push({ id: `w${walls.length + 1}`, a: arc.a, b: arc.b, level: 0, closed: arc.island, free: false, length_mm: length(p), points: p });
+    rough.push(arc);
+  }
+  // Smoothing moves neighbouring walls independently. If two of them now cross, put those
+  // two back to the plain traced line, which cannot cross.
+  for (let pass = 0; pass < 2; pass++) {
+    const bad = new Set(findCrossings(walls).flatMap((c) => [c.a, c.b]));
+    if (!bad.size) break;
+    walls.forEach((wl, i) => {
+      if (!bad.has(wl.id)) return;
+      wl.points = chaikin(simplify(rough[i].pts, tol), 2, rough[i].island).map(([x, y]): Pt => [x * mm, y * mm]);
+      wl.length_mm = length(wl.points);
+    });
   }
   // widest point of each cell: a sliver between two close lines is small however long it is
   const dist = chamfer(wallPx, w, h), width = new Float64Array(n + 1);
@@ -93,14 +108,14 @@ export function interpretOutline(ink: Ink, opts: { simplify_mm?: number } = {}):
   const loose = new Uint8Array(w * h);
   for (let i = 0; i < loose.length; i++) loose[i] = data[i] && dist[i] > r ? 1 : 0;
   for (const path of strokes(thin(loose, w, h), w, h)) {
-    const p = chaikin(simplify(path, tol), 2).map(([x, y]): Pt => [x * mm, y * mm]);
+    const p = smoothPath(path.map(([x, y]): Pt => [x * mm, y * mm]), false);
     const len = length(p);
     if (len < 1) continue;
     const [mx, my] = path[path.length >> 1];
     const cell = labels[Math.min(h - 1, Math.floor(my)) * w + Math.min(w - 1, Math.floor(mx))];
     // A curved wire stands on its edge; a straight one falls over. Lines that cannot stand
     // start hidden (just below the default level) and come back with the slider or a tap.
-    const stands = sagitta(p) >= STAND_SAGITTA_MM && len >= 5;
+    const stands = sagitta(p) >= STAND_SAGITTA_MM && len >= 4;
     const level = stands ? len / 3 : Math.min(len / 3, default_level * 0.99);
     walls.push({ id: `w${walls.length + 1}`, a: cell, b: cell, level, closed: false, free: true, length_mm: len, points: p });
   }

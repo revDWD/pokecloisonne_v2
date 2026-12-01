@@ -215,7 +215,7 @@ function buildWalls(design: Design) {
   $<HTMLInputElement>("detail").max = String(stops.length - 1);
 }
 
-const SYMBOL: Record<string, string> = { small_cell: "S", narrow_cell: "N", short_wire: "T", dangling: "?", free_wire: "F" };
+const SYMBOL: Record<string, string> = { small_cell: "S", narrow_cell: "N", short_wire: "T", dangling: "?", free_wire: "F", tight_bend: "B", crossing: "X" };
 
 function render() {
   if (!project) return;
@@ -276,7 +276,7 @@ function render() {
   rv.issues.forEach((is) => {
     const li = Object.assign(document.createElement("li"), { textContent: is.message });
     if (is.kind === "free_wire") li.className = "info";
-    if (is.kind === "small_cell" || is.kind === "narrow_cell" || is.kind === "free_wire") {
+    if (is.kind !== "short_wire" && is.kind !== "dangling") {
       const c = el("circle", { cx: is.at[0], cy: is.at[1], r: 0.8, class: "mark" });
       const t = el("title", {}); t.textContent = is.message;
       c.append(t);
@@ -313,7 +313,7 @@ function render() {
   const pins = history.ops.filter((o) => o.op !== "set_level").length;
   $("stats").innerHTML =
     `<dt>Wires in the art</dt><dd>${rv.wires}</dd><dt>Wire length</dt><dd>${rv.wire_mm.toFixed(0)} mm</dd>` +
-    `<dt>Cells to fill</dt><dd>${rv.cells}</dd><dt>Free wires</dt><dd>${rv.free}</dd><dt>Your edits</dt><dd>${pins}</dd>`;
+    `<dt>Cells to fill</dt><dd>${rv.cells}</dd><dt>Sharp folds</dt><dd>${rv.corners}</dd><dt>Free wires</dt><dd>${rv.free}</dd><dt>Your edits</dt><dd>${pins}</dd>`;
   $("hint").textContent = isCard ? `Front of the card at true proportions: ${CARD.w} × ${CARD.h} mm blank, three frame wires, art window ${CARD.window.w} × ${CARD.window.h} mm. Wire drawn at its real ${CARD.wire} mm.`
     : tool === "tap" ? "Tap a solid line to remove that wire. Tap a dashed line to bring it back."
     : tool === "draw" ? "Drag to draw a wire. End it on another line to close a gap or split a cell."
