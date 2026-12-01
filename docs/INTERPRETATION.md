@@ -40,7 +40,7 @@ fall back to the plain traced line. Cleanup at the default detail: a cell narrow
 starts hidden because it would not stand. All thresholds are assumptions.
 
 Same three outlines, same crops, default detail, before and after: 41 to 38 wires and 486 to
-472 mm; 60 to 43 wires and 699 to 552 mm; 34 to 30 wires and 562 to 495 mm. Narrow-cell
+472 mm; 60 to 45 wires and 699 to 572 mm; 34 to 31 wires and 562 to 502 mm. Narrow-cell
 warnings went from several per drawing to none. Known cost: a small mouth line can start
 hidden and needs one tap to bring back.
 
