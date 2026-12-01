@@ -1,0 +1,10 @@
+node_modules/
+dist/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.venv/
+.wrangler/
+# user projects and uploaded artwork never go in the repository
+projects/
+*.pcproj.json
