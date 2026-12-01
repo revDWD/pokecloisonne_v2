@@ -1,4 +1,4 @@
-import { cellGroups, groupInfo, History, isWire, levelStops, replay, stats, type Design, type Op } from "./core/graph";
+import { cellGroups, groupInfo, History, isWire, levelStops, replay, stats, validate, type Design, type Op } from "./core/graph";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const SVG = "http://www.w3.org/2000/svg";
@@ -30,9 +30,9 @@ async function interpretFile(file: File) {
 }
 
 async function load(d: Design, ops: Op[]) {
-  if (d.schema !== "design-graph/0.1") throw new Error(`unsupported design schema ${d.schema}`);
+  validate(d, ops);
   design = d;
-  history.ops = ops; 
+  history.reset(ops);
   const img = new Image();
   img.src = "data:image/png;base64," + d.label_map.png_base64;
   await img.decode();
@@ -79,7 +79,9 @@ function toggle(id: string) {
   const d = design!;
   const s = replay(d, history.ops);
   const w = d.walls.find((x) => x.id === id)!;
-  history.push({ op: "set_wall", wall: id, wire: !isWire(w, s) });
+  const want = !isWire(w, s);
+  // tapping back to what the slider would give removes the pin instead of stacking another
+  history.push(s.overrides.has(id) && want === w.level > s.level ? { op: "reset_wall", wall: id } : { op: "set_wall", wall: id, wire: want });
   render();
 }
 
@@ -96,8 +98,9 @@ function render() {
   canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext("2d")!;
   if (view === "original" && original) {
-    const [x0, y0, x1, y1] = d.source.art_box_px;
-    ctx.drawImage(original, x0, y0, x1 - x0, y1 - y0, 0, 0, width, height);
+    const [fx0, fy0, fx1, fy1] = d.source.art_box;      // fractions: the engine may have downscaled the upload
+    const W = original.width, H = original.height;
+    ctx.drawImage(original, fx0 * W, fy0 * H, (fx1 - fx0) * W, (fy1 - fy0) * H, 0, 0, width, height);
   } else {
     const lut = new Uint8ClampedArray(256 * 3).fill(view === "wires" ? 245 : 128);
     if (view !== "wires") for (const c of d.cells) lut.set(info.get(groups.get(c.id)!)!.rgb, c.id * 3);
@@ -171,8 +174,10 @@ for (const b of document.querySelectorAll<HTMLButtonElement>("[data-view]"))
 $("save").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify({ format: "pokecloisonne-project/0.1", design, ops: history.ops })], { type: "application/json" });
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "project.pcproj.json" });
+  document.body.append(a);
   a.click();
-  URL.revokeObjectURL(a.href);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 document.addEventListener("keydown", (e) => {
   if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z" || !design) return;

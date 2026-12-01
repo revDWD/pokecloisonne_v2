@@ -36,8 +36,9 @@ class InterpretOptions:
 def interpret(image_bgr, options=None):
     """image_bgr: HxWx3 uint8. Returns a JSON-serialisable design graph (see docs/DESIGN_GRAPH.md)."""
     o = options or InterpretOptions()
-    if image_bgr is None or image_bgr.ndim != 3:
-        raise ValueError("expected a colour image")
+    if (image_bgr is None or image_bgr.ndim != 3 or image_bgr.shape[2] != 3
+            or image_bgr.dtype != np.uint8):
+        raise ValueError("expected an 8-bit 3-channel colour image")
     H, W = image_bgr.shape[:2]
     x0, y0, x1, y1 = art_box_px(o.layout, W, H, o.art_box)
     src = image_bgr[y0:y1, x0:x1]
@@ -73,24 +74,25 @@ def interpret(image_bgr, options=None):
                       "centroid": [round(r.centroid[1] * mm, 2), round(r.centroid[0] * mm, 2)]})
 
     walls = []
-    for a, b, pts in arcmod.trace_arcs(base):
+    for a, b, pts, island in arcmod.trace_arcs(base):
         if a == 0:
             continue                               # the window frame, not an art wall
-        p = arcmod.chaikin(arcmod.simplify(pts, o.simplify_mm / mm), 2) * mm
+        p = arcmod.chaikin(arcmod.simplify(pts, o.simplify_mm / mm), 2, island) * mm
         length = float(np.sum(np.hypot(*np.diff(p, axis=0).T)))
         walls.append({"id": "w%03d" % (len(walls) + 1), "a": a, "b": b,
-                      "closed": bool(np.allclose(p[0], p[-1])), "length_mm": round(length, 2),
+                      "closed": bool(island), "length_mm": round(length, 2),
                       "points": np.round(p, 3).tolist()})
     _assign_levels(walls, tree, n)
 
     levels = sorted({m[3] for m in tree.merges})
-    k = max(0, min(len(tree.merges) - 1, n - o.default_cells - 1))
-    default_level = tree.merges[k][3] if tree.merges else 0.0
+    k = n - o.default_cells - 1                   # merges applied to get down to default_cells
+    default_level = tree.merges[min(k, len(tree.merges) - 1)][3] if k >= 0 and tree.merges else 0.0
     ok, png = cv2.imencode(".png", base.astype(np.uint8))
     return {
         "schema": "design-graph/0.1",
         "window_mm": [round(w * mm, 2), round(h * mm, 2)],
-        "source": {"image_px": [W, H], "art_box_px": [x0, y0, x1, y1], "layout": o.layout,
+        "source": {"image_px": [W, H], "art_box_px": [x0, y0, x1, y1],
+                   "art_box": [round(x0 / W, 5), round(y0 / H, 5), round(x1 / W, 5), round(y1 / H, 5)], "layout": o.layout,
                    "px_per_mm": round(src_px_mm, 2)},
         "options": {k_: (list(v) if isinstance(v, tuple) else v) for k_, v in asdict(o).items()},
         "cells": cells,
@@ -114,18 +116,20 @@ def _clean(labels, sigma, min_px):
         f = cv2.GaussianBlur((labels == i).astype(np.float32), (0, 0), max(sigma, 0.5))
         m = f > best
         best[m], out[m] = f[m], i
-    for _ in range(3):
-        cc = measure.label(out, background=-1, connectivity=1)
+    for _ in range(40):
+        cc = measure.label(out, background=-1, connectivity=1) + 1
         area = np.bincount(cc.ravel())
         small = area[cc] < min_px
+        if small.all():
+            return np.ones(labels.shape, np.int32)
         if not small.any():
-            break
+            if cc.max() <= 255:                    # the label map is 8-bit
+                return cc.astype(np.int32)
+            min_px *= 1.5
+            continue
         idx = ndi.distance_transform_edt(small, return_distances=False, return_indices=True)
         out = out[tuple(idx)]
-    cc = measure.label(out, background=-1, connectivity=1)
-    if cc.max() > 255:
-        raise ValueError("more than 255 base cells; lower max_cells")
-    return cc.astype(np.int32)
+    raise ValueError("could not reduce the picture to 255 cells or fewer")
 
 
 def _assign_levels(walls, tree, n):

@@ -9,9 +9,10 @@ import numpy as np
 
 
 def trace_arcs(labels):
-    """Return a list of (a, b, points) with a < b region ids and points an (N, 2) float
-    array of (x, y) lattice coordinates. Label 0 is added as a border outside the image.
-    Closed arcs (islands) repeat their first point at the end."""
+    """Return a list of (a, b, points, island) with a < b region ids and points an (N, 2)
+    float array of (x, y) lattice coordinates. Label 0 is added as a border outside the image.
+    island is True for a closed loop with no junction on it. A loop that starts and ends at
+    the same junction is NOT an island: its ends must stay on that junction."""
     lab = np.pad(labels, 1, constant_values=0)
     H, W = lab.shape
     seg = defaultdict(list)       # vertex -> list of (other_vertex, pair)
@@ -34,7 +35,7 @@ def trace_arcs(labels):
     used = set()
     arcs = []
 
-    def walk(start, nxt, pair):
+    def walk(start, nxt, pair, island=False):
         pts = [start, nxt]
         used.add(_ek(start, nxt))
         prev, cur = start, nxt
@@ -44,7 +45,7 @@ def trace_arcs(labels):
             used.add(_ek(cur, step))
             prev, cur = cur, step
             pts.append(cur)
-        arcs.append((pair[0], pair[1], np.array(pts, float) - 1.0))  # undo the pad
+        arcs.append((pair[0], pair[1], np.array(pts, float) - 1.0, island))  # undo the pad
 
     for v in list(seg):
         if is_node(v):
@@ -54,7 +55,7 @@ def trace_arcs(labels):
     for v in list(seg):                      # closed loops with no junction
         for w, pair in seg[v]:
             if _ek(v, w) not in used:
-                walk(v, w, pair)
+                walk(v, w, pair, island=True)
     return arcs
 
 
@@ -77,7 +78,8 @@ def simplify(points, tol):
         far = int(np.argmax(np.sum((pts - pts[0]) ** 2, 1)))
         if far in (0, len(pts) - 1):
             return pts
-        return np.vstack([simplify(pts[:far + 1], tol)[:-1], simplify(pts[far:], tol)])
+        out = np.vstack([simplify(pts[:far + 1], tol)[:-1], simplify(pts[far:], tol)])
+        return out if len(out) >= 4 else pts          # never flatten a loop into a line
     keep = np.zeros(len(pts), bool)
     keep[[0, -1]] = True
     stack = [(0, len(pts) - 1)]
@@ -97,10 +99,11 @@ def simplify(points, tol):
     return pts[keep]
 
 
-def chaikin(points, rounds=2):
-    """Corner-cutting smoothing. Open arcs keep their end points (the junctions)."""
+def chaikin(points, rounds=2, island=False):
+    """Corner-cutting smoothing. End points (junctions) are kept unless the arc is an
+    island, which is smoothed all the way round."""
     pts = np.asarray(points, float)
-    closed = len(pts) > 3 and np.allclose(pts[0], pts[-1])
+    closed = island and len(pts) > 3
     for _ in range(rounds):
         if len(pts) < 3:
             break

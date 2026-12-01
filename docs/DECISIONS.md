@@ -8,7 +8,7 @@ Dated 2026-12-01 unless noted. "Evidence" says what the decision rests on.
 |---|---|---|---|
 | D1 | Interpretation is colour-region hierarchy first; ink is at most one evidence term | V1 failed on all five real card scans; the hierarchy gave a recognisable draft on all five (`INTERPRETATION.md`) | Yes: V1 assumed ink is wire |
 | D2 | The interpreter outputs a merge hierarchy with a level per wall, not one pattern | Makes the slider and every edit instant; all three research reports on interpretation, UX and audit asked for it independently | Yes: V1 bisected a difficulty score to one answer |
-| D3 | Walls are exact shared boundaries traced on the pixel lattice | Removes gaps and overlaps by construction; unit-tested | Yes: V1 skeletonised a wall mask |
+| D3 | Walls are exact shared boundaries traced on the pixel lattice | Walls cannot detach from junctions (unit-tested, including loops through a junction). Crossing of neighbouring walls after smoothing is not yet checked | Yes: V1 skeletonised a wall mask |
 | D4 | Edits are an ordered op log replayed over the design | Undo, autosave, replay and metrics from one mechanism; V1's roadmap already called for it | No, completes it |
 | D5 | Python remains the single authoritative engine behind a stateless HTTP contract; TypeScript holds only what must be instant | V1 audit: 4,000 working lines of cleaning and review, and V1 already has one rule that drifted between two modules | No |
 | D6 | Fixtures are generated in the browser with openscad-wasm from V1's unchanged `.scad` files; Manifold for preview, CGAL for the download | Measured: 0.75 s / 31 s for the kit; 142 of 142 `verify.py` probes pass (`research/cad.md`). Not yet tried in a browser | Yes: V1 shelled out to native OpenSCAD |

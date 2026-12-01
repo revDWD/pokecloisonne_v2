@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellGroups, History, isWire, levelStops, replay, stats, type Design } from "./graph";
+import { cellGroups, History, validate, isWire, levelStops, replay, stats, type Design } from "./graph";
 
 // three cells in a row: 1 | 2 | 3 ; the 1|2 wall is weak, the 2|3 wall strong
 const design = {
@@ -48,5 +48,9 @@ describe("design graph", () => {
     expect(h.ops.length).toBe(2);
     h.undo(); expect(replay(design, h.ops).overrides.size).toBe(0);
     h.redo(); expect(replay(design, h.ops).overrides.get("w002")).toBe(false);
+    h.undo(); h.reset([]); expect(h.canRedo).toBe(false);          // loading a project drops redo state
+    expect(() => validate(design, undefined)).toThrow();
+    expect(() => validate({ ...design, walls: [{ ...design.walls[0], b: 99 }] } as Design, [])).toThrow();
+    expect(() => validate(design, [])).not.toThrow();
   });
 });

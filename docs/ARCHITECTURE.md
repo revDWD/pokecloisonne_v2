@@ -43,7 +43,8 @@ everything.
 
 **Walls are exact shared boundaries.** They are traced on the pixel-corner lattice, so the
 wall between two cells is one polyline owned by both, and junctions are shared points.
-Simplifying a wall with its ends fixed cannot open gaps. V1 skeletonised a raster wall mask.
+Simplifying a wall with its ends fixed cannot detach it from its junctions. Two neighbouring
+walls can still cross after smoothing; nothing checks that yet. V1 skeletonised a raster wall mask.
 
 **Edits are an ordered list of operations** (`set_level`, `set_wall`, `reset_wall`; more to
 come). The project file is the design plus the op list. Undo, autosave, replay after

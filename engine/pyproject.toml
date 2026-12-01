@@ -3,11 +3,11 @@ name = "pcengine"
 version = "0.1.0"
 description = "PokeCloisonne V2 engine: artwork to cloisonne design graph"
 requires-python = ">=3.10"
-dependencies = ["numpy", "opencv-python-headless", "scikit-image", "scipy"]
+dependencies = ["numpy", "opencv-python-headless", "scikit-image", "scipy", "pillow"]
 
 [project.optional-dependencies]
 api = ["fastapi", "uvicorn", "python-multipart"]
-dev = ["pytest"]
+dev = ["pytest", "httpx"]
 
 [project.scripts]
 pcengine = "pcengine.cli:main"

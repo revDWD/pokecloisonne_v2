@@ -7,7 +7,7 @@ window, origin top-left, x right, y down.
 {
   "schema": "design-graph/0.1",
   "window_mm": [47.27, 36.18],            // width is fixed by the card; height follows the crop
-  "source": { "image_px": [324, 450], "art_box_px": [34, 56, 290, 241], "layout": "classic", "px_per_mm": 5.42 },
+  "source": { "image_px": [324, 450], "art_box_px": [34, 56, 290, 241], "art_box": [0.105, 0.125, 0.895, 0.535], "layout": "classic", "px_per_mm": 5.42 },
   "options": { ... },                       // the InterpretOptions used, for reproducibility
   "cells": [                                // base cells: the finest regions the editor can reach
     { "id": 1, "color": "#e58a2f", "area_mm2": 41.2, "centroid": [8.1, 6.3] }
@@ -32,6 +32,10 @@ Rules:
   an ordering, not a physical quantity. Treat the distinct values as slider stops.
 - **Walls end at junctions** of the base partition. Two walls of the same wire meet at a point
   where exactly two wire ends coincide; the editor chains them (`chainWires`).
+- **`closed`** is true only for an island (a loop with no junction on it). A loop that leaves
+  and returns to the same junction is an open wall whose two ends coincide.
+- **`source.art_box`** is in fractions of the uploaded picture; `art_box_px` refers to the
+  picture as the engine saw it, which is downscaled above 4000 px.
 - **Wall ids** are assigned in trace order and are stable only for one interpretation.
   Re-interpreting produces a new design; replaying old ops onto it needs geometric matching,
   which is not built.

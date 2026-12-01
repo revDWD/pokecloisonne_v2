@@ -9,7 +9,7 @@ export interface Wall {
 export interface Design {
   schema: string;
   window_mm: [number, number];
-  source: { image_px: [number, number]; art_box_px: [number, number, number, number]; layout: string; px_per_mm: number };
+  source: { image_px: [number, number]; art_box_px: [number, number, number, number]; art_box: [number, number, number, number]; layout: string; px_per_mm: number };
   cells: Cell[];
   walls: Wall[];
   default_level: number;
@@ -23,6 +23,14 @@ export type Op =
   | { op: "set_level"; level: number }
   | { op: "set_wall"; wall: string; wire: boolean }
   | { op: "reset_wall"; wall: string };
+
+/** Throws if a design or op list from a file is not usable. */
+export function validate(design: Design, ops: unknown): asserts ops is Op[] {
+  if (design?.schema !== "design-graph/0.1") throw new Error(`unsupported design schema ${design?.schema}`);
+  if (!Array.isArray(design.cells) || !Array.isArray(design.walls) || !Array.isArray(ops)) throw new Error("incomplete project");
+  const ids = new Set(design.cells.map((c) => c.id));
+  for (const w of design.walls) if (!ids.has(w.a) || !ids.has(w.b)) throw new Error(`wall ${w.id} refers to an unknown cell`);
+}
 
 export interface EditState { level: number; overrides: Map<string, boolean> }
 
@@ -142,6 +150,7 @@ export class History {
   }
   undo() { const o = this.ops.pop(); if (o) this.undone.push(o); return !!o; }
   redo() { const o = this.undone.pop(); if (o) this.ops.push(o); return !!o; }
+  reset(ops: Op[]) { this.ops = [...ops]; this.undone = []; }
   get canUndo() { return this.ops.length > 0; }
   get canRedo() { return this.undone.length > 0; }
 }

@@ -14,19 +14,20 @@ from pcengine.hierarchy import build_merge_tree
 def test_arcs_are_shared_and_exact():
     lab = np.ones((6, 8), np.int32); lab[:, 4:] = 2; lab[3:, 4:] = 3
     got = arcs.trace_arcs(lab)
-    inner = {(a, b): p for a, b, p in got if a != 0}
+    inner = {(a, b): p for a, b, p, _ in got if a != 0}
     assert set(inner) == {(1, 2), (1, 3), (2, 3)}           # one arc per neighbouring pair
     ends = [tuple(p[i]) for p in inner.values() for i in (0, -1)]
     assert ends.count((4.0, 3.0)) == 3                      # the three walls meet in one junction
-    assert sum(len(p) - 1 for a, b, p in got if a == 0) == 2 * (6 + 8)   # border fully traced
+    assert sum(len(p) - 1 for a, b, p, _ in got if a == 0) == 2 * (6 + 8)   # border fully traced
 
 
 def test_island_is_one_closed_arc_and_survives_simplify():
     lab = np.ones((20, 20), np.int32); lab[5:15, 5:15] = 2
-    (a, b, p), = [x for x in arcs.trace_arcs(lab) if x[0] != 0]
-    assert (a, b) == (1, 2) and np.allclose(p[0], p[-1])
-    s = arcs.simplify(p, 0.5)
-    assert len(s) >= 4 and np.allclose(s[0], s[-1])
+    (a, b, p, island), = [x for x in arcs.trace_arcs(lab) if x[0] != 0]
+    assert (a, b) == (1, 2) and island and np.allclose(p[0], p[-1])
+    for tol in (0.5, 50):
+        s = arcs.simplify(p, tol)
+        assert len(s) >= 4 and np.allclose(s[0], s[-1])
 
 
 def test_merge_tree_merges_similar_colours_first():
@@ -64,13 +65,49 @@ def test_interpret_synthetic_creature():
         best = np.bincount(glab[m]).argmax()
         iou = (m & (glab == best)).sum() / (m | (glab == best)).sum()
         assert iou > 0.8, (name, iou)
-    # raising the detail threshold only ever removes wires
-    lv = sorted({w["level"] for w in d["walls"]})
-    counts = [sum(w["level"] > t for w in d["walls"]) for t in lv]
-    assert counts == sorted(counts, reverse=True) and counts[-1] == 0
 
 
 def test_low_resolution_warns():
     img, _ = blob_creature(w=160, h=122)
     d = interpret(img, InterpretOptions(layout="art"))
     assert d["warnings"] and d["warnings"][0]["code"] == "low_resolution"
+
+
+def test_loops_through_a_junction_stay_attached():
+    # two squares touching only at a corner: both outlines pass through the 4-way node (10, 10)
+    lab = np.ones((20, 20), np.int32); lab[5:10, 5:10] = 2; lab[10:15, 10:15] = 3
+    got = [x for x in arcs.trace_arcs(lab) if x[0] != 0]
+    assert len(got) == 2
+    for a, b, p, island in got:
+        assert not island
+        s = arcs.chaikin(arcs.simplify(p, 0.3), 2, island)
+        assert tuple(s[0]) == tuple(s[-1]) == (10.0, 10.0)
+
+
+def test_forbidden_boundary_merges_last():
+    lab = np.zeros((10, 30), np.int32); lab[:, :10] = 1; lab[:, 10:20] = 2; lab[:, 20:] = 3
+    col = np.zeros((10, 30, 3)); col[:, :10, 0] = 50; col[:, 10:20, 0] = 52; col[:, 20:, 0] = 90
+    t = build_merge_tree(lab, col, forbid={frozenset((1, 2))})
+    assert {t.merges[0][0], t.merges[0][1]} == {2, 3}
+
+
+def test_default_level_when_few_cells():
+    img, _ = blob_creature()
+    d = interpret(img, InterpretOptions(layout="art", max_cells=8))
+    if len(d["cells"]) <= 20:
+        assert d["default_level"] == 0.0
+        assert len(set(cell_groups(d, 0.0).values())) == len(d["cells"])
+
+
+def test_api_accepts_art_and_rejects_bad_input():
+    from fastapi.testclient import TestClient
+    from pcengine.api import app
+    c = TestClient(app)
+    ok, png = cv2.imencode(".png", blob_creature()[0])
+    r = c.post("/api/interpret", files={"image": ("a.png", png.tobytes(), "image/png")}, data={"layout": "art"})
+    assert r.status_code == 200 and r.json()["source"]["art_box"] == [0, 0, 1, 1]
+    assert c.post("/api/interpret", files={"image": ("a.png", b"junk", "image/png")}).status_code == 422
+    ok, bomb = cv2.imencode(".png", np.zeros((7000, 7000), np.uint8))
+    assert c.post("/api/interpret", files={"image": ("b.png", bomb.tobytes(), "image/png")}).status_code == 413
+    ok, grey = cv2.imencode(".png", blob_creature()[0][:, :, 0])
+    assert c.post("/api/interpret", files={"image": ("g.png", grey.tobytes(), "image/png")}, data={"layout": "art"}).status_code == 200
