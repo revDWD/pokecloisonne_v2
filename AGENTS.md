@@ -97,4 +97,8 @@ message whether the change was software-checked only.
   (`web/src/engine/smooth.ts`), crossing and tight-curve checks (`web/src/core/checks.ts`,
   `review.ts`) and default cleanup are in. `findPinches` exists but is not used yet.
   The owner's measure of progress is fewer edits from "very close" to "ready".
-- Waiting on the owner: `docs/DECISIONS.md` Q-list.
+- 2026-12, direction: the owner wants a manufacturing platform. Roadmap sections A to D in
+  `docs/ROADMAP.md` (tooling in the kit, SVG, styling pass, general Studio mode). The kit still
+  contains no STL; `web/src/core/scad.ts` writes V1's `pattern_data.scad` and was proven in
+  node only. The styling pass is an experimental checkbox.
+- Waiting on the owner: `docs/DECISIONS.md` Q-list. Wanted from the owner: sample SVG files; agreement to copy V1's `cad/` here.

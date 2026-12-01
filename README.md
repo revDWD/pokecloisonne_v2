@@ -35,7 +35,8 @@ Everything runs in the browser. Nothing is uploaded and there is no backend.
 | Manufacturability review (off by default, one button): small cell, narrow cell, short wire, free wire, wire that separates nothing | Works; every limit is an assumption from V1, not bench-tested |
 | Export manufacturing kit (.zip): master pattern, print template, preview, cut list, report, project | Works; **no fixtures (STL) or assembly guide yet** |
 | Project file, autosave, resume | Works |
-| Fixtures (STL) and assembly guide in the kit | **Not built** |
+| Fixtures (STL) and assembly guide in the kit | **Not in the app.** Proven in node only: V1's fixtures build from a V2 pattern (`docs/research/fixtures_v2.md`) |
+| Cloisonné styling pass | Experimental checkbox |
 | Bend-aware smoothing (wobble removed, deliberate corners and junctions kept), crossing check, tight-curve check | Works; software-checked, limits assumed |
 | Cleanup at the default detail: slivers between close lines merge; nearly straight free wires start hidden | Works |
 | Deployment | Deployed by the owner (2026-12); runbook in `docs/DEPLOYMENT.md` |

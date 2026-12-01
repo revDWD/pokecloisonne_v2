@@ -27,6 +27,11 @@ Dated 2026-12-01 unless noted. "Evidence" says what the decision rests on.
 | D14 | **Minimum source quality is a requirement.** Preferred SVG or high-resolution PNG; the selected illustration must be 600 px wide (warning below, refusal under 300). The system does not compensate for poor input | Owner's decision. The five 200 px outlines failed for resolution alone; 1224 x 1584 px outlines of the same kind gave usable patterns |
 | D15 | **The ink mask is the source of truth and edits name places, not ids.** Drawing a wire paints ink and the design is derived again | One mechanism for original lines, gap closing, cell splitting and free wires; undo and reopening are replays. Cost: an edit can fail to resolve after a later stroke (counted and shown) |
 
+| D16 | SVG stays on the raster route for topology; no full vector ingestion. SVG gets triage and cleanup first, and vector-shaped wires only if real files show the need | Measured: mean 0.016 mm from the vector centre line already; vector-only cell building failed on touching curves and gaps (`research/svg.md`) |
+| D17 | Fixtures come from V1's unchanged `.scad` files via `pattern_data.scad` written by `web/src/core/scad.ts`; CGAL for the download | Built in node from a V2 pattern, watertight, `verify.py` passes (`research/fixtures_v2.md`). Not yet in the app |
+| D18 | A general "Cloisonné Studio" is the same code with a piece profile, after card tooling works | Owner's direction, 2026-12; only the window, frames and fixtures are card-specific |
+| D19 | Title: "PokeCloisonne: Outline to Cloisonné Manufacturing Kit". It does not say "3D printable" until the kit contains printable tooling | Owner's request to state value; kept honest |
+
 D1 and D2 now describe the colour experiment only. D3, D4, D6, D7 (as content and rules to
 carry over), D9 and D10 stand.
 

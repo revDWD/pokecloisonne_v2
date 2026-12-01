@@ -15,6 +15,71 @@ not on this list.
 | M4 | The kit, completed | Zip with pattern, template, preview, cut list and report exists. To add: `pattern_data.scad`; openscad-wasm worker with V1's `.scad` and `verify.py` in CI; print template, cut list, assembly guide, reports, colour plan; zip in the layout of the brief | Q2, Q3, Q5 |
 | M5 | Others can use it | Upload notice, help for finding and preparing outlines, build-feedback form for calibration | Q4 |
 
+## Product direction (owner, 2026-12): from card tool to manufacturing platform
+
+Every item is judged by one question: does it reduce the work needed to build a real piece?
+
+### A. Printable tooling in the kit (highest value; evidence in `research/fixtures_v2.md`)
+
+Today the kit contains no STL and no OpenSCAD. Measured in node, not in a browser: V1's
+unchanged `.scad` files build from a V2 pattern through `web/src/core/scad.ts`
+(wire jig, pin jig, frame mandrels, transfer stamp; watertight with CGAL in about 46 s for a
+5-wire demo, about 1 s with Manifold but not watertight; V1's `verify.py` passes).
+
+| Step | What |
+|---|---|
+| A1 | Pin placement for smooth curves (V1's rule finds 2 pins where its own demo had 15) |
+| A2 | Review becomes a gate for tooling: no crossing, no grooves closer than the printable land |
+| A3 | openscad-wasm in a Web Worker: `.scad` files and a font bundled, one part at a time, progress, cancel, errors shown |
+| A4 | Pattern-independent parts prebuilt once: registration tray, tolerance coupon, press block, glue spreader |
+| A5 | STLs and the assembly guide in the zip, labelled not bench-tested; GPL notice and source offer for the OpenSCAD build |
+| A6 | CI builds the demo kit and runs V1's `verify.py` (needs the owner's agreement to copy V1's `cad/` here) |
+| A7 | The owner prints one kit. Nothing before this is validated |
+
+Risk: CGAL time and memory grow fast with point count (an earlier spike: 94 s at 2,500 points).
+Real card patterns have not been built yet.
+
+### B. SVG as a preferred input (evidence in `research/svg.md`)
+
+Measured: the raster engine already places wires a mean 0.016 mm from the true vector centre
+line, for both stroke-based and traced (fill-based) SVGs, and a higher working resolution adds
+nothing. Building cells directly from vector paths was tried and is fragile (exact-touch
+curves fail to split cells; real gaps are not healed). So SVG paths are not needed for
+precision. What SVG does offer is cleanliness and one real geometric gain: sharp tips, which
+the raster route shortens by about 0.3 mm.
+
+| Step | What |
+|---|---|
+| B1 | SVG triage on load: say what kind of file it is (line drawing, traced drawing, picture wrapped in an SVG, colour art); drop text, hidden layers, duplicates and specks; crop straight from the vector |
+| B2 | Only if the owner's files show shortened tips or lost curls: keep cells from the raster, take each wire's shape from the vector path |
+| B3 | Not planned: full vector ingestion |
+
+Needed from the owner: two or three of the SVG files, including the worst one.
+
+### C. Cloisonné styling pass
+
+Shipped as an experimental checkbox. It is stronger smoothing with corners up to a right angle
+rounded. Measured on two real outlines: sharp folds 58 to 21 and 21 to 13, cells unchanged, no
+crossings. Known defects: the colour preview does not follow the moved wires; small closed
+shapes are deliberately left alone. To become a real feature it needs: a strength control, the
+preview redrawn from the wires, tangent-continuous joins where one wire runs through a
+junction, and the owner's judgement on what "cloisonné-like" should look like on real pieces.
+
+### D. Cloisonné Studio (general pieces, no card)
+
+The engine, editor, review and kit text do not depend on the card except through three places:
+the 47 x 36 mm window, the three frame wires, and the fixtures. Plan: a **piece profile**
+(outline shape and size in millimetres, border wire or none, wire size) chosen at the start;
+the card is one profile. Studio is then a second entry page on the same code. Fixtures are the
+hard part: V1's tray and mandrels are card-specific, so Studio kits start with pattern,
+template, cut list and wire jig only. Do this after A, so the tooling path is proven on the
+card first.
+
+### Suggested order
+
+A1 to A5 (tooling in the kit), then B1 (SVG triage), then C made real, then D. A7 (a real
+build) should happen as early as the owner is willing.
+
 Standing, alongside: V1's bench validation round 2 (mandrels, inverted transfer, flush outer
 loop) is still open and no software can close it.
 
