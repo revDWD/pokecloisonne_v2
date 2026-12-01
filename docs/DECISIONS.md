@@ -33,7 +33,9 @@ Dated 2026-12-01 unless noted. "Evidence" says what the decision rests on.
 | D19 | Title: "PokeCloisonne: Outline to Cloisonné Manufacturing Kit". It does not say "3D printable" until the kit contains printable tooling | Owner's request to state value; kept honest |
 
 | D20 | V1's fixture sources live in `cad/` here and are the one fixture system; V1 is reference only | Owner, 2026-12 |
-| D21 | Fixtures for a pattern are made only if the tooling gate passes; the kit is still exported without them, saying why | A jig with walls that cannot print wastes a print; measured on real outlines |
+| D21 | **Revised 2026-12 after the owner exported a kit with no wire jig:** the wire jig and the other pattern fixtures are always made. The gate reports places where walls will be too thin or wires cross; it never withholds the jig | The wire jig is the most valuable output (owner). A jig with two grooves merged in a few places is still useful; a kit without a jig is not |
+| D24 | The detail slider starts at 0.4 mm2 (was 3 mm2): start rich, dial down. A cell counts as no bigger than the circle that fits inside it, so slivers still merge early | Owner, 2026-12 |
+| D25 | Kit folders: `previews/` (preview and pattern drawings), `manufacturing/` (guides, cut list, report, project file), `stl/`, plus README | Owner, 2026-12: fewer folders, obvious to a first-time user |
 | D22 | Secondary detail tools start with one: a loop former for small closed loops, whose formed loop drops into the main jig. Split jigs, masks and sub-assemblies are deferred until the first build | `DETAIL_FIXTURES.md`; one transfer, one registration |
 | D23 | Title says "3D-Printable" now that the kit contains printable fixtures | D19's condition is met |
 

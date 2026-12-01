@@ -8,7 +8,8 @@ import { findCrossings } from "../core/checks";
 import type { Cell, Design, Wall } from "../core/graph";
 
 export const WINDOW_MM: [number, number] = [47.0, 36.0];      // V1 art window (centre-line of the window frame)
-export const MIN_CELL_MM2 = 3.0;                               // ASSUMED (V1): smaller cells cannot be filled
+export const MIN_CELL_MM2 = 3.0;                               // ASSUMED (V1): smaller cells cannot be filled (a review warning)
+export const DEFAULT_CELL_MM2 = 0.4;                           // where the detail slider starts (owner, 2026-12: start rich, dial down)
 export const MIN_WIDTH_MM = 1.1;                               // ASSUMED (V1 min gap): narrower cells cannot be filled
 export const STAND_SAGITTA_MM = 0.5;                           // ASSUMED: a free wire bowed less than this will not stand
 
@@ -111,7 +112,7 @@ export function interpretOutline(ink: Ink, opts: { simplify_mm?: number; styled?
   assignLevels(walls, sizeTree(n, area, width, border, mm), n);
 
   // free strokes: ink that is not near any wall, thinned to a line
-  const default_level = Math.sqrt(MIN_CELL_MM2);
+  const default_level = Math.sqrt(DEFAULT_CELL_MM2);
   const r = Math.round(sw * 1.5) + 1;
   const loose = new Uint8Array(w * h);
   for (let i = 0; i < loose.length; i++) loose[i] = data[i] && dist[i] > r ? 1 : 0;
@@ -164,9 +165,9 @@ type Merge = [a: number, b: number, id: number, level: number];
 /** Merge the smallest cell into the neighbour with the longest shared border, repeatedly.
  *  level = sqrt(area of the absorbed cell in mm2), kept non-decreasing. */
 function sizeTree(n: number, areaPx: Float64Array, widthMm: Float64Array, border: Map<number, number>[], mm: number): Merge[] {
-  // "size" of a cell in mm: sqrt(area), or less if the cell is narrower than the minimum
-  // width, scaled so a cell exactly at the minimum width sits exactly at the default level
-  const K = Math.sqrt(MIN_CELL_MM2) / MIN_WIDTH_MM;
+  // "size" of a cell in mm: sqrt(area), or the same measure for the largest circle that fits
+  // in it if that is smaller, so a long thin sliver counts as small
+  const K = Math.sqrt(Math.PI) / 2;                              // a cell is no bigger than the circle that fits inside it
   const area = new Map<number, number>(), wid = new Map<number, number>(), nb = new Map<number, Map<number, number>>();
   for (let i = 1; i <= n; i++) { area.set(i, areaPx[i] * mm * mm); wid.set(i, widthMm[i]); nb.set(i, new Map(border[i])); }
   const size = (i: number) => Math.min(Math.sqrt(area.get(i)!), K * wid.get(i)!);

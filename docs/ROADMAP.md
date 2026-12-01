@@ -26,7 +26,7 @@ Milestone: upload outline, edit, export full kit, print fixtures, build a real p
 | Step | State |
 |---|---|
 | A1 Forming pins placed by bend geometry | Done (software): 11 pins on the demo where V1's rule gave 2 |
-| A2 Tooling gate | Done (software): crossings and grooves too close block the fixtures; joints and their taper do not |
+| A2 Tooling gate | Done (software). Since the owner's first export it reports but never withholds the jig (D21) |
 | A3 Fixtures built in the browser (CGAL, Web Worker, progress, cancel) | Done; verified in Chromium on the production build |
 | A4 Pattern-independent parts prebuilt, with manifest | Done; registration tray identical to V1's reference (volume within 0.002 mm3) |
 | A5 STLs, print guide and assembly guide in the zip; GPL notice | Done |
@@ -34,9 +34,9 @@ Milestone: upload outline, edit, export full kit, print fixtures, build a real p
 | **A7 The owner prints a kit and builds a card** | **Not done. Nothing above is validated until this happens** |
 | A8 Detail formers for small closed loops (`docs/DETAIL_FIXTURES.md`) | Designed; `cad/detail_formers.scad` is untested and unrendered; first step is a 30-minute coupon print |
 
-Measured: full kit for the demo in 42 s; for a real outline (26 wires, 738 points) in 66 s;
-nine STLs, all watertight. Two other real outlines were each held back by two places where
-wires are genuinely too close; fixing those is an editing job.
+Measured: full kit for the demo in 42 s; for a real outline (26 wires, 738 points) in 66 s; for
+another at the richer default detail (67 wires, 1,081 points) in 103 s. Nine STLs, all
+watertight. That last pattern has 4 places where grooves merge; they are reported.
 
 Known gaps before A7: the wall between grooves near a shallow joint tapers to nothing (allowed,
 reported); V1's pin holes are 1.6 mm against 2.0 mm printed pins (unchecked); the guide's glue

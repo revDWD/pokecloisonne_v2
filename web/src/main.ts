@@ -464,11 +464,16 @@ $("kit").addEventListener("click", async () => {
           fixtures.push({ file: f.file, what: f.what, prebuilt: true, included: true });
         }
       } catch { stlNote += "The standard parts (tray, coupon, press block, spreader) could not be loaded. "; }
-      if (blocking.length) {
-        const close = blocking.filter((i) => i.code === "groove_too_close").length, other = blocking.length - close;
-        stlNote += `Fixtures for this pattern were NOT made: ${close ? `${close} place${close === 1 ? "" : "s"} where two wires are too close for the wall between their grooves to print` : ""}${close && other ? ", and " : ""}${other ? `${other} other problem${other === 1 ? "" : "s"}` : ""}. `;
+      if (gate.issues.some((i) => i.code === "no_wires")) {
+        stlNote += "There are no wires yet, so no wire jig was made. ";
         for (const p of PATTERN_PARTS) fixtures.push({ file: p.file, what: p.what, prebuilt: false, included: false });
       } else {
+        // The wire jig is the most useful thing in the kit, so it is always made. Places where
+        // its walls are too thin to print are reported, never a reason to leave it out.
+        if (blocking.length) {
+          const close = blocking.filter((i) => i.code === "groove_too_close" || i.code === "frame_clash").length, cross = blocking.length - close;
+          stlNote += `Check before printing: ${close ? `${close} place${close === 1 ? "" : "s"} where two wires are so close that the wall between their grooves will be too thin to print (the grooves will merge there)` : ""}${close && cross ? ", and " : ""}${cross ? `${cross} place${cross === 1 ? "" : "s"} where wires cross` : ""}. They are marked G or X in the Manufacturability review. `;
+        }
         kitAbort = new AbortController();
         $("kitcancel").hidden = false;
         const built = await buildFixtures(patternDataScad(design, state, name), {
@@ -482,8 +487,8 @@ $("kit").addEventListener("click", async () => {
     const guideIn = { name, date, wires, review: rv, fixtures, pins: pd.pins.length };
     const files: Record<string, Uint8Array> = {
       "README.txt": strToU8(kitReadme(name, date, fixtures.filter((f) => f.included).map((f) => f.file), stlNote)),
-      "patterns/master_pattern.svg": strToU8(cardSvg(design, state, undefined, annotations(wires, false))),
-      "patterns/template_print.svg": strToU8(cardSvg(design, state, undefined, annotations(wires, true))),
+      "previews/master_pattern.svg": strToU8(cardSvg(design, state, undefined, annotations(wires, false))),
+      "previews/template_print.svg": strToU8(cardSvg(design, state, undefined, annotations(wires, true))),
       "previews/preview.png": await svgToPng(cardSvg(design, state, fills), CARD.w + 4, CARD.h + 4, 20),
       "manufacturing/cut_list.txt": strToU8(cutList(name, wires)),
       "manufacturing/report.txt": strToU8(reportText(name, rv, wires, [...ingestWarnings.map((w) => w.message), ...warn, ...(stlNote ? [stlNote] : [])])),
@@ -491,15 +496,14 @@ $("kit").addEventListener("click", async () => {
       "manufacturing/print_guide.md": strToU8(printGuide(guideIn)),
       "manufacturing/pattern_data.scad": strToU8(patternDataScad(design, state, name)),
       ...stl,
-      [`project/${name}.pokecloisonne.json`]: strToU8(serialize(project)),
-      "project/metadata.json": strToU8(JSON.stringify({ name, date, generator: "PokeCloisonne web 0.4", stage: Object.keys(stl).length ? "pattern and fixtures" : "pattern only", fixtures: fixtures.filter((f) => f.included).map((f) => f.file), tooling_gate: { ok: gate.ok, min_land_mm: gate.stats.min_land_mm, points: gate.stats.points }, pins: pd.pins.length, card_mm: [CARD.w, CARD.h], window_mm: [CARD.window.w, CARD.window.h], wire_mm: CARD.wire, wires: rv.wires, wire_length_mm: Math.round(rv.wire_mm), cells: rv.cells, bench_validated: false }, null, 2)),
+      [`manufacturing/${name}.pokecloisonne.json`]: strToU8(serialize(project)),
+      "manufacturing/metadata.json": strToU8(JSON.stringify({ name, date, generator: "PokeCloisonne web 0.4", stage: Object.keys(stl).length ? "pattern and fixtures" : "pattern only", fixtures: fixtures.filter((f) => f.included).map((f) => f.file), tooling_gate: { ok: gate.ok, min_land_mm: gate.stats.min_land_mm, points: gate.stats.points }, pins: pd.pins.length, card_mm: [CARD.w, CARD.h], window_mm: [CARD.window.w, CARD.window.h], wire_mm: CARD.wire, wires: rv.wires, wire_length_mm: Math.round(rv.wire_mm), cells: rv.cells, bench_validated: false }, null, 2)),
     };
     const zip = zipSync(files, { level: 6 });
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([zip], { type: "application/zip" })), download: `${name}_Manufacturing_Kit.zip` });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    status(stlNote ? `Kit exported without pattern fixtures. ${stlNote}Open the Manufacturability review: they are marked G.` : "");
-    if (blocking.length && !reviewing) { reviewing = true; render(); }
+    status(stlNote ? `Kit exported. ${stlNote}` : "Kit exported.");
   } catch (e) {
     status((e as Error).name === "AbortError" ? "Kit export cancelled." : `Could not build the kit: ${(e as Error).message}`);
   }

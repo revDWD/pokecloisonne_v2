@@ -153,8 +153,9 @@ describe("editing", () => {
     const one: Ink = { data: d, width: W, height: H, mm_per_px: MM };
     const { design, state } = derive(one, [{ op: "set_level", level: 0 }]);
     expect(review(design, state).issues.some((i) => i.kind === "narrow_cell")).toBe(true);
-    // ...and at the default detail the sliver is already merged away, although its area is 13 mm2
-    const def = derive(one, []);
+    // ...and a little way down the slider the sliver is merged away, although its area is 13 mm2:
+    // it counts as no bigger than the circle that fits inside it
+    const def = derive(one, [{ op: "set_level", level: 0.9 }]);
     expect(review(def.design, def.state).issues.some((i) => i.kind === "narrow_cell")).toBe(false);
     expect(review(def.design, def.state).cells).toBe(review(design, state).cells - 1);
   });

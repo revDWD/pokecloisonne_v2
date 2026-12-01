@@ -180,7 +180,7 @@ export function assemblyGuide(g: GuideInput): string {
   o.push("> - **Not tested in this version:** everything else. That includes the transfer procedure, the glue amount and all the timings, the frame mandrel sizes, and filling the cells. Treat every quantity below as a starting point, and write down what happens.");
   o.push("");
   o.push("## This card at a glance", "");
-  o.push(`- ${wires.length} art wire${wires.length === 1 ? "" : "s"}, ${f1(artMm)} mm in total, and 3 frame loops. Numbers W1 to W${wires.length} are printed on ${code("patterns/master_pattern.svg")} and ${code("previews/preview.png")}, longest first. Lengths are in ${code("manufacturing/cut_list.txt")}.`);
+  o.push(`- ${wires.length} art wire${wires.length === 1 ? "" : "s"}, ${f1(artMm)} mm in total, and 3 frame loops. Numbers W1 to W${wires.length} are printed on ${code("previews/master_pattern.svg")} and ${code("previews/preview.png")}, longest first. Lengths are in ${code("manufacturing/cut_list.txt")}.`);
   o.push(`- ${tweezers.length} wire${tweezers.length === 1 ? " is" : "s are"} under ${LIMITS.tweezers_mm} mm and can only be handled with tweezers${tweezers.length ? ": " + wlist(tweezers.map((w) => w.n)) : ""}.`);
   if (free.length) o.push(`- ${free.length} free wire${free.length === 1 ? "" : "s"} (${wlist(free.map((w) => w.n))}): they enclose nothing and do not touch another wire, so only the groove and the glue hold them. Load them with tweezers, check them first when you lift the jig, and expect to set some by hand with a dot of glue.`);
   if (detail.length) o.push(`- ${detail.length} wire${detail.length === 1 ? " is" : "s are"} formed on a detail tool instead of the main bending method: ${detail.map((d) => `${W(d.n)} (${d.tool})`).join(", ")}.`);
@@ -226,7 +226,7 @@ export function assemblyGuide(g: GuideInput): string {
   o.push("");
 
   o.push("## Form the art wires", "");
-  step("Cut the art wires from the cut list, a little long, and trim each to fit the template at true size (print " + code("patterns/template_print.svg") + " at 100 % and check the 50 mm bar with a ruler). Keep the wires wiped clean.");
+  step("Cut the art wires from the cut list, a little long, and trim each to fit the template at true size (print " + code("previews/template_print.svg") + " at 100 % and check the 50 mm bar with a ruler). Keep the wires wiped clean.");
   const formList = main.map((w) => `${W(w.n)}`);
   step(`Form the wires in number order, longest first: ${formList.length ? (formList.length > 12 ? `${formList.slice(0, 12).join(", ")} and the rest` : formList.join(", ")) : "none"}. Form the tweezers-only wires last and keep them in a dish so they do not get lost.`);
   o.push(`   - A straight wire is held upright only by the walls of its groove and may lean. Bent wires and closed loops stand up on their own.`);
