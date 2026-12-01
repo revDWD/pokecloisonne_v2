@@ -35,9 +35,8 @@ carry over), D9 and D10 stand.
 | # | Question | Why it matters | Default if unanswered |
 |---|---|---|---|
 | Q2 | Should the kit include a colour plan? The editor now lets the user colour cells | Kit contents | Yes: numbered map with the chosen colours |
-| Q3 | What is `transfer_jig.stl`? V1 has no part by that name (`transfer_stamp` is closest) | Kit file list | Ship `transfer_stamp` under V1's name and say so |
 | Q4 | Who uses the site: the owner, a few friends, or the public? | Access vs open; what the upload notice says about third-party outlines | Owner only, behind Access |
 | Q5 | Licence for this repository, and whether serving a GPL OpenSCAD wasm build from the site is acceptable | Blocks outside contributions and D6 | No licence; D6 stays planned |
 
-Closed: static site or Container (static, D13). Closed by the pivot: stateless upload of card photos (moot under D13), hosted vision models
+Closed: `transfer_jig.stl` in the kit list means V1's `transfer_stamp` (owner, 2026-12). Closed: static site or Container (static, D13). Closed by the pivot: stateless upload of card photos (moot under D13), hosted vision models
 (not needed), fetching higher-resolution card images (not needed; the user brings an outline).

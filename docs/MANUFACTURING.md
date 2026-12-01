@@ -41,7 +41,7 @@ the reports and the `.scad` parameters. One supported profile at launch.
 | `stl/registration_tray.stl` | `registration_tray` | bench-validated, pattern-independent: prebuild once |
 | `stl/wire_jig.stl` | `wire_set_jig` | renamed |
 | `stl/frame_mandrels.stl`, `pin_jig.stl` | same names | mandrels unvalidated |
-| `stl/transfer_jig.stl` | **no such part in V1** | transfer happens in the wire jig; `transfer_stamp` is the nearest part. Owner to say (Q6) |
+| `stl/transfer_jig.stl` | `transfer_stamp` | confirmed by the owner, 2026-12 |
 | `project/configuration.json`, `metadata.json` | `project.json` | split in two |
 
 Recommended additions: `press_block` and `glue_spreader` (the assembly guide needs them),
