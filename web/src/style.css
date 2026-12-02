@@ -17,8 +17,8 @@ main { padding:16px; max-width:1280px; margin:0 auto; }
 #quality.bad { color:var(--bad); font-weight:600; } #quality.ok { color:var(--ok); }
 #editor { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:16px; margin-top:16px; }
 #editor[hidden], [hidden] { display:none !important; }
-@media (max-width: 860px) { #editor { grid-template-columns:1fr; } }
-.tools { margin-bottom:10px; } #color { width:44px; height:44px; padding:2px; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
+.seg button:only-child { border-radius:8px; }
+#color { width:44px; height:44px; padding:2px; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
 #stage { position:relative; border:3px solid var(--wire); border-radius:4px; background:var(--panel); touch-action:none; }
 #stage.cardview { border-color:transparent; background:none; }
 #stage canvas { display:block; width:100%; height:auto; }
@@ -43,8 +43,25 @@ svg.tool-draw .gap, svg.tool-draw .gapdot, svg.review #markg .mark, svg.review #
 .mark { fill:var(--panel); stroke:var(--bad); stroke-width:.18; pointer-events:all; opacity:.9; }
 .mark.pick { fill:var(--ok); stroke:var(--ok); }
 .marktext { fill:var(--bad); font:700 1.1px system-ui, sans-serif; text-anchor:middle; dominant-baseline:central; pointer-events:none; }
-aside { display:flex; flex-direction:column; gap:14px; }
-.group label { display:flex; font-size:13px; color:var(--mute); }
+aside, #rest { display:flex; flex-direction:column; gap:14px; min-width:0; } #left { min-width:0; }
+.panel { display:flex; flex-direction:column; gap:10px; padding-top:14px; border-top:1px solid var(--line); }
+#pvrow { display:flex; flex-direction:column; gap:12px; align-items:center; }
+#cardprevbtn { font:inherit; padding:0; border:0; background:none; color:var(--mute); cursor:pointer; text-align:center; font-size:13px; border-radius:8px; }
+#cardprevbtn:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+#cardpreview { display:block; width:220px; height:auto; margin:0 auto 2px; filter:drop-shadow(0 1px 3px rgba(0,0,0,.25)); }
+#cardprevbtn[aria-pressed=true] .cap { color:var(--accent); font-weight:600; }
+#detailrow { width:100%; display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; }
+#detailrow .seg { flex:none; } #detailgroup { flex:1 1 140px; min-width:0; } #detailnote { flex:1 0 100%; }
+@media (max-width: 860px) {
+  #editor { grid-template-columns:1fr; gap:12px; }
+  aside { display:contents; }
+  #pvrow { order:-1; flex-direction:row; align-items:flex-start; gap:12px; position:sticky; top:0; z-index:5; background:var(--bg); padding:6px 0; border-bottom:1px solid var(--line); }
+  #cardpreview { width:96px; } #cardprevbtn { flex:none; }
+  #detailrow { flex-direction:column; align-items:stretch; flex:1; min-width:0; width:auto; }
+  #detailgroup { flex:none; } #detailnote { flex:none; }
+  #rest { order:2; }
+}
+.group label { display:flex; gap:6px; font-size:13px; color:var(--mute); }
 #reviewbtn[aria-pressed=true] { background:var(--accent); color:var(--bg); }
 #gapbox { display:flex; align-items:center; gap:10px; color:var(--ok); font-size:14px; }
 input[type=range] { width:100%; min-height:32px; }
@@ -55,3 +72,4 @@ input[type=range] { width:100%; min-height:32px; }
 dl { display:grid; grid-template-columns:1fr auto; gap:4px 12px; margin:0; } dt { color:var(--mute); } dd { margin:0; font-variant-numeric:tabular-nums; text-align:right; }
 ul { margin:0; padding-left:18px; font-size:14px; } #issues li { color:var(--bad); cursor:pointer; } #issues li.info { color:var(--mute); }
 .note, #status, #hint { font-size:13px; color:var(--mute); }
+#issues { max-height:16em; overflow:auto; }

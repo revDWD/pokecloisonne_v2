@@ -7,7 +7,7 @@ import { assemblyGuide, printGuide } from "./core/guide";
 import { patternData, patternDataScad } from "./core/scad";
 import { buildFixtures, PATTERN_PARTS } from "./cad";
 import { strToU8, zipSync } from "fflate";
-import { cellAt, cellGroups, groupInfo, History, isWire, levelStops, midpoint, styledOf, wallAt, type Design, type Op, type Pt } from "./core/graph";
+import { cellAt, cellGroups, groupInfo, History, isWire, levelStops, midpoint, styledOf, wallAt, type Design, type EditState, type Op, type Pt } from "./core/graph";
 import { review, type Review } from "./core/review";
 import { derive, deserialize, serialize, type Project } from "./core/session";
 import { demoInk } from "./demo";
@@ -222,6 +222,32 @@ function buildWalls(design: Design) {
 
 const SYMBOL: Record<string, string> = { small_cell: "S", narrow_cell: "N", short_wire: "T", dangling: "?", free_wire: "F", tight_bend: "B", crossing: "X", small_loop: "L", tooling: "G" };
 
+const colouredCells = document.createElement("canvas");       // only used while the main canvas shows wires or the original
+
+/** The whole card, small and always current: drawn straight onto a canvas, no image encoding. */
+function drawCardPreview(design: Design, state: EditState, cells: HTMLCanvasElement) {
+  const pv = $<HTMLCanvasElement>("cardpreview"), g = pv.getContext("2d")!, k = pv.width / CARD.w, win = CARD.window, o = CARD.wire / 2, m = CARD.middle_inset;
+  g.clearRect(0, 0, pv.width, pv.height);
+  g.fillStyle = "#e9dcc3"; g.beginPath(); g.roundRect(0, 0, CARD.w * k, CARD.h * k, CARD.r * k); g.fill();
+  g.strokeStyle = "#b9a988"; g.lineWidth = 1; g.stroke();
+  g.fillStyle = "#fff"; g.fillRect(win.x * k, win.y * k, win.w * k, win.h * k);
+  g.imageSmoothingQuality = "high";
+  g.drawImage(cells, win.x * k, win.y * k, win.w * k, win.h * k);
+  g.strokeStyle = "#8a6508"; g.lineJoin = "round"; g.lineCap = "round";
+  g.lineWidth = Math.max(1.4, CARD.wire * k);
+  g.beginPath(); g.roundRect(o * k, o * k, (CARD.w - 2 * o) * k, (CARD.h - 2 * o) * k, (CARD.r - o) * k);
+  g.rect(m * k, m * k, (CARD.w - 2 * m) * k, (CARD.h - 2 * m) * k);
+  g.rect(win.x * k, win.y * k, win.w * k, win.h * k);
+  g.stroke();
+  const sx = (win.w / design.window_mm[0]) * k, sy = (win.h / design.window_mm[1]) * k, ox = win.x * k, oy = win.y * k;
+  g.beginPath();
+  for (const w of design.walls) {
+    if (!isWire(w, state)) continue;
+    w.points.forEach((p, i) => (i ? g.lineTo(ox + p[0] * sx, oy + p[1] * sy) : g.moveTo(ox + p[0] * sx, oy + p[1] * sy)));
+  }
+  g.stroke();
+}
+
 function render() {
   if (!project) return;
   const { design, state } = derive(project.ink, history.ops);
@@ -237,18 +263,25 @@ function render() {
   const canvas = $<HTMLCanvasElement>("fill");
   canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext("2d")!;
-  if (view === "original" && originalCrop) ctx.drawImage(originalCrop, 0, 0, width, height);
-  else {
+  // the cell colours as a picture; the card preview always shows them, whichever view the main canvas is in
+  const paintCells = (g: CanvasRenderingContext2D, coloured: boolean) => {
     const lut = new Uint8ClampedArray((design.cells.length + 1) * 3).fill(250);
-    if (view !== "wires" && view !== "original")
-      for (const c of design.cells) lut.set(cssColor(info.get(groups.get(c.id)!)!.color), c.id * 3);
-    const out = ctx.createImageData(width, height);
+    if (coloured) for (const c of design.cells) lut.set(cssColor(info.get(groups.get(c.id)!)!.color), c.id * 3);
+    const out = g.createImageData(width, height);
     for (let i = 0; i < labels.length; i++) {
       const k = labels[i] * 3;
       out.data[i * 4] = lut[k]; out.data[i * 4 + 1] = lut[k + 1]; out.data[i * 4 + 2] = lut[k + 2]; out.data[i * 4 + 3] = 255;
     }
-    ctx.putImageData(out, 0, 0);
+    g.putImageData(out, 0, 0);
+  };
+  let coloured: HTMLCanvasElement = canvas;
+  if (view === "original" && originalCrop) ctx.drawImage(originalCrop, 0, 0, width, height);
+  else paintCells(ctx, view !== "wires" && view !== "original");
+  if (view === "wires" || view === "original") {
+    coloured = colouredCells; colouredCells.width = width; colouredCells.height = height;
+    paintCells(colouredCells.getContext("2d")!, true);
   }
+  drawCardPreview(design, state, coloured);
 
   const svg = $("walls");
   const byId = new Map(design.walls.map((w) => [w.id, w]));
@@ -331,6 +364,7 @@ function render() {
     : "Tap a cell to colour it with the chosen colour.";
   $<HTMLButtonElement>("undo").disabled = !history.canUndo;
   $<HTMLButtonElement>("redo").disabled = !history.canRedo;
+  $("cardprevbtn").setAttribute("aria-pressed", String(isCard));
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-view]")) b.setAttribute("aria-pressed", String(b.dataset.view === view));
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-tool]")) b.setAttribute("aria-pressed", String(b.dataset.tool === tool));
   project.ops = history.ops;
@@ -413,7 +447,9 @@ const step = (redo: boolean) => { if ($("editor").hidden) return; if (redo) hist
 $("undo").addEventListener("click", () => step(false));
 $("redo").addEventListener("click", () => step(true));
 $("closegaps").addEventListener("click", () => { for (const g of gaps) history.push({ op: "add_stroke", points: [g.from, g.to] }); render(); });
+let beforeCard: View = "pattern";                                // where the preview click returns to
 for (const b of document.querySelectorAll<HTMLButtonElement>("[data-view]")) b.addEventListener("click", () => { view = b.dataset.view as View; render(); });
+$("cardprevbtn").addEventListener("click", () => { if (view === "card") view = beforeCard; else { beforeCard = view; view = "card"; } render(); });
 for (const b of document.querySelectorAll<HTMLButtonElement>("[data-tool]")) b.addEventListener("click", () => { tool = b.dataset.tool as Tool; mergeFirst = null; if (view === "card") view = "pattern"; render(); });
 
 function download(name: string, text: string, type: string) {

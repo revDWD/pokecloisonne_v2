@@ -38,19 +38,7 @@
     </section>
 
     <section id="editor" hidden>
-      <div>
-        <div class="row tools" role="toolbar" aria-label="Tools">
-          <div class="seg" id="tools">
-            <button data-tool="tap" aria-pressed="true" title="Tap a line to switch it between wire and no wire">Tap lines</button>
-            <button data-tool="draw" title="Draw a new wire: closes a gap, splits a cell, or stands on its own">Draw wire</button>
-            <button data-tool="merge" title="Tap two cells to remove the wires between them">Merge cells</button>
-            <button data-tool="paint" title="Tap a cell to colour it">Colour</button>
-          </div>
-          <input id="color" type="color" value="#d9482b" aria-label="Colour for the Colour tool" />
-          <span class="grow"></span>
-          <button id="undo" class="btn">Undo</button>
-          <button id="redo" class="btn">Redo</button>
-        </div>
+      <div id="left">
         <div id="stage">
           <canvas id="fill"></canvas>
           <svg id="walls" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -59,38 +47,67 @@
         <p id="hint" class="note"></p>
       </div>
       <aside>
-        <div class="seg" id="views" role="radiogroup" aria-label="View">
-          <button data-view="pattern" aria-pressed="true">Pattern</button>
-          <button data-view="wires">Wires</button>
-          <button data-view="card">Whole card</button>
-          <button data-view="original">Original</button>
+        <div id="pvrow">
+          <button id="cardprevbtn" type="button" aria-pressed="false" aria-label="The whole card as it stands. Press to see it large in the main window, press again to go back." title="The whole card as it stands. Click to see it large; click again to go back.">
+            <canvas id="cardpreview" width="330" height="462"></canvas>
+            <span class="cap">Whole card</span>
+          </button>
+          <div id="detailrow">
+            <div class="seg" id="tools-tap" role="toolbar" aria-label="Tap lines tool">
+              <button data-tool="tap" aria-pressed="true" title="Tap a line to switch it between wire and no wire">Tap lines</button>
+            </div>
+            <div class="group" id="detailgroup">
+              <label for="detail">Fewer wires <span class="grow"></span> More detail</label>
+              <input id="detail" type="range" min="0" max="1" step="1" aria-describedby="detailnote" />
+            </div>
+            <span id="detailnote" class="note"></span>
+          </div>
         </div>
-        <div class="group">
-          <label for="detail">Fewer wires <span class="grow"></span> More detail</label>
-          <input id="detail" type="range" min="0" max="1" step="1" aria-describedby="detailnote" />
-          <span id="detailnote" class="note"></span>
-        </div>
-        <label class="check"><input id="ghosts" type="checkbox" checked /> Show removed lines (dashed)</label>
-        <label class="check"><input id="style" type="checkbox" /> Cloisonné styling (experimental): rounder, more flowing wires</label>
-        <div id="gapbox" class="group" hidden>
-          <span id="gapcount"></span>
-          <button id="closegaps" class="btn">Close them all</button>
-        </div>
-        <dl id="stats"></dl>
-        <button id="reviewbtn" class="btn" aria-pressed="false">Manufacturability review</button>
-        <div id="reviewpanel" hidden>
-          <p class="note">Shown on the pattern: <b>S</b> cell too small to fill · <b>N</b> cell very narrow · <b>G</b> grooves too close to print · <b>B</b> curve too tight · <b>X</b> wires cross · <b>F</b> free wire · <b>L</b> loop too small to bend freehand (information only) · red = wire to look at. Click an item to find it.</p>
-          <ul id="issues"></ul>
-          <p class="note">The limits (3 mm² cell, 1.1 mm between wires, 5 mm wire, 0.8 mm bend radius) are assumptions from V1, not bench-tested.</p>
-        </div>
-        <ul id="warnings"></ul>
-        <div class="group col">
-          <button id="kit" class="btn primary">Export manufacturing kit (.zip)</button>
-          <label class="check"><input id="withstl" type="checkbox" checked /> Include 3D-printable fixtures (takes a minute or more)</label>
-          <button id="kitcancel" class="btn" hidden>Cancel</button>
-          <span id="kitnote" class="note">The wire jig, frame mandrels, pin jig, transfer stamp and registration tray as STL files, with the pattern, cut list and build guides. Not bench-tested yet.</span>
-          <button id="save" class="btn">Save editable project</button>
-          <span class="note">A small file you can open here later to keep editing. It is also inside the kit.</span>
+        <div id="rest">
+          <section class="panel" aria-label="Pattern numbers">
+            <dl id="stats"></dl>
+            <button id="reviewbtn" class="btn" aria-pressed="false">Manufacturability review</button>
+            <div id="reviewpanel" hidden>
+              <p class="note">Shown on the pattern: <b>S</b> cell too small to fill · <b>N</b> cell very narrow · <b>G</b> grooves too close to print · <b>B</b> curve too tight · <b>X</b> wires cross · <b>F</b> free wire · <b>L</b> loop too small to bend freehand (information only) · red = wire to look at. Click an item to find it.</p>
+              <ul id="issues"></ul>
+              <p class="note">The limits (3 mm² cell, 1.1 mm between wires, 5 mm wire, 0.8 mm bend radius) are assumptions from V1, not bench-tested.</p>
+            </div>
+            <ul id="warnings"></ul>
+          </section>
+          <section class="panel" aria-label="Edit the wires">
+            <div class="row">
+              <div class="seg grow" id="tools" role="toolbar" aria-label="Tools">
+                <button data-tool="draw" title="Draw a new wire: closes a gap, splits a cell, or stands on its own">Draw wire</button>
+                <button data-tool="merge" title="Tap two cells to remove the wires between them">Merge cells</button>
+                <button data-tool="paint" title="Tap a cell to colour it">Colour</button>
+              </div>
+              <input id="color" type="color" value="#d9482b" aria-label="Colour for the Colour tool" />
+            </div>
+            <div id="gapbox" class="group" hidden>
+              <span id="gapcount"></span>
+              <button id="closegaps" class="btn">Close them all</button>
+            </div>
+            <div class="row">
+              <button id="undo" class="btn">Undo</button>
+              <button id="redo" class="btn">Redo</button>
+            </div>
+            <div class="seg" id="views" role="radiogroup" aria-label="View">
+              <button data-view="pattern" aria-pressed="true">Pattern</button>
+              <button data-view="wires">Wires</button>
+              <button data-view="card">Whole card</button>
+              <button data-view="original">Original</button>
+            </div>
+            <label class="check"><input id="ghosts" type="checkbox" checked /> Show removed lines (dashed)</label>
+            <label class="check"><input id="style" type="checkbox" /> Cloisonné styling (experimental): rounder, more flowing wires</label>
+          </section>
+          <div class="group col panel">
+            <button id="kit" class="btn primary">Export manufacturing kit (.zip)</button>
+            <label class="check"><input id="withstl" type="checkbox" checked /> Include 3D-printable fixtures (takes a minute or more)</label>
+            <button id="kitcancel" class="btn" hidden>Cancel</button>
+            <span id="kitnote" class="note">The wire jig, frame mandrels, pin jig, transfer stamp and registration tray as STL files, with the pattern, cut list and build guides. Not bench-tested yet.</span>
+            <button id="save" class="btn">Save editable project</button>
+            <span class="note">A small file you can open here later to keep editing. It is also inside the kit.</span>
+          </div>
         </div>
       </aside>
     </section>
