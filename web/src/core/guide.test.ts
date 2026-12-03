@@ -91,8 +91,8 @@ describe("pattern callouts", () => {
   });
   it("does not invent ink advice", () => {
     const md = assemblyGuide(base());
-    expect(md).toContain("ink the ridges lightly");
-    expect(md).toMatch(/no tested advice on which ink or how much pressure/);
+    expect(md).toContain("Ink the ridges of the transfer stamp lightly");
+    expect(md).toMatch(/no tested advice yet on which ink or how much pressure/);
     expect(md).not.toMatch(/\d+ ?(seconds|s)\b.*ink|ink.*\d+ ?(seconds|minutes)/i);
   });
   it("describes the frame jig as optional, experimental and untested, only when it is in the kit", () => {
