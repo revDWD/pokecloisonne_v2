@@ -11,7 +11,7 @@ export const LIMITS = {
   min_cell_mm2: 3.0,     // ASSUMED (V1): a smaller cell cannot be filled
   min_width_mm: 1.1,     // ASSUMED (V1 min gap): wires closer than this leave no room to fill
   tweezers_mm: 5.0,      // ASSUMED (V1): a shorter wire is placed with tweezers
-  min_radius_mm: 0.8,    // ASSUMED (V1): a smooth bend tighter than this is hard to form; a sharp fold is fine
+  min_radius_mm: 0.8,    // ASSUMED (V1): a smooth curl tighter than this is hard to form. Sharp folds are easy (bench, owner 2026-12) and never reported
   small_loop_mm: 1.6,    // ASSUMED: a closed loop whose inscribed circle is narrower than 2 x min_radius_mm cannot be bent freehand
   small_loop_perimeter_mm: 2 * Math.PI * 0.8,   // ASSUMED: or one shorter than a circle of the minimum bend radius (about 5 mm)
   tight_mm: 0.6,         // length of too-tight bend in one wall before it is worth mentioning
@@ -133,7 +133,7 @@ export function review(design: Design, s: EditState): Review {
   for (const w of walls) {
     const m = metrics(w);
     if (m.tight_mm >= LIMITS.tight_mm)
-      issues.push({ kind: "tight_bend", at: mid(w.points), walls: [w.id], message: `Tight curve: ${m.tight_mm.toFixed(1)} mm of this wire bends tighter than ${LIMITS.min_radius_mm} mm radius (down to ${m.min_radius_mm.toFixed(1)} mm)` });
+      issues.push({ kind: "tight_bend", at: mid(w.points), walls: [w.id], message: `Tight curve: ${m.tight_mm.toFixed(1)} mm of this wire curls tighter than ${LIMITS.min_radius_mm} mm radius (down to ${m.min_radius_mm.toFixed(1)} mm). A sharp fold there is often easier than a tight curl` });
   }
   for (const w of walls)
     if (!w.free && groups.get(w.a) === groups.get(w.b))

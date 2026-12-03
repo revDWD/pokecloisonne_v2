@@ -39,6 +39,13 @@ Dated 2026-12-01 unless noted. "Evidence" says what the decision rests on.
 | D22 | Secondary detail tools start with one: a loop former for small closed loops, whose formed loop drops into the main jig. Split jigs, masks and sub-assemblies are deferred until the first build | `DETAIL_FIXTURES.md`; one transfer, one registration |
 | D23 | Title says "3D-Printable" now that the kit contains printable fixtures | D19's condition is met |
 
+| D26 | **The build workflow is stamp-and-place** (bench-tested by the owner, 2026-12-03): stamp the pattern on the blank, glue only the lines being worked, wait until tacky, form and place each wire on the stamped line, section by section. The stamped card is the construction reference | The owner's experiment; `WORKFLOW_REVIEW.md` section 8. Supersedes the jig-transfer workflow and D21 |
+| D27 | No wire jig for interior artwork. A frame-only jig (outer border, inner border, window border) is generated to be tried | Owner, after printing three jigs |
+| D28 | No wire budget, no structure / detail / colour tiers. The user simplifies with the editor and the slider; the default stays at 0.4 mm2 | Owner |
+| D29 | No pattern-specific formers or pin hardware for now (this shelves D22's loop former) | Measurements did not support reusable shapes; owner |
+| D30 | Sharp folds are a normal, easy operation and are never reported as a problem | Owner's bench experience |
+| D31 | Post sizes for curves appear on the build sheet as supporting information only | Owner |
+
 D1 and D2 now describe the colour experiment only. D3, D4, D6, D7 (as content and rules to
 carry over), D9 and D10 stand.
 

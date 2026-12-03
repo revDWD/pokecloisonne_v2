@@ -106,4 +106,8 @@ message whether the change was software-checked only.
   `pattern_data.scad` and places pins; `guide.ts` writes the print and assembly guides;
   `cad/build/` is the offline build and CI check. The next milestone is the owner's physical
   build; do not start new workflows before it.
+- 2026-12-03, bench decision: the build workflow is **stamp-and-place** (D26 to D31,
+  `docs/WORKFLOW_REVIEW.md`). No interior wire jig, no wire budget or tiers, no generated
+  formers. Sharp folds are easy and never a warning. Do not reintroduce any of these without
+  new bench evidence from the owner.
 - Waiting on the owner: `docs/DECISIONS.md` Q-list. Wanted from the owner: sample SVG files; agreement to copy V1's `cad/` here.

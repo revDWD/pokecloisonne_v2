@@ -12,6 +12,8 @@ window about 47.3 x 36.3 mm, fixtures printed on an FDM printer with a 0.4 mm no
 
 | Evidence | What |
 |---|---|
+| **Bench-validated in V2 (owner, 2026-12)** | The registration tray aligns; the tolerance coupon's dimensions hold; stamping the pattern onto the blank works; placing wires by hand on the stamped blank, gluing section by section and waiting for tack, is easier than jig transfer; sharp folds form easily |
+| **Tried and rejected in V2** | The all-wires mirrored transfer jig at 45 to 70 wires: unreadable, mirrored, too dense to print cleanly |
 | **Bench-validated (V1 round 1)** | Registration tray pocket 64.0 x 89.0 mm with three datum pads; `slot_clear` 0.25 mm (groove 0.53 mm); the wire jig forms and positions wire accurately |
 | **Measured with calipers** | Wire 0.28 x 1.0 mm; blank size; middle frame inset 3.861 mm |
 | **Observed once** | About 50 % of wires transferred on first press with the old flip process |

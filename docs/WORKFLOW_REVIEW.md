@@ -120,3 +120,32 @@ rewritten for the chosen workflow.
 
 Done alongside this review, UI only: the whole-card preview now stays visible in the editor,
 with Tap lines beside the detail slider (owner's request).
+
+## 8. Outcome: the owner ran the experiment (2026-12-03)
+
+**Bench result (owner):** placing wires by hand onto a stamped blank was clearly easier than
+using the transfer wire jig. The workflow that worked:
+
+1. Stamp the pattern onto the blank with the registration tray and the transfer stamp.
+2. Apply glue only to the lines being worked.
+3. Let the glue become tacky.
+4. Form each wire and place it directly on the stamped pattern.
+5. Continue section by section.
+
+The artwork and the wire positions are in view the whole time. Also from the bench: **sharp
+folds are completely achievable and often easier than compound curves.**
+
+Decisions (the owner's):
+
+| Section 5 item | Decision |
+|---|---|
+| 1 Separate forming from placing; the stamped card is the construction reference | Agreed |
+| 2 Keep the registration tray and the stamping workflow | Agreed: among the strongest tools |
+| 3 Structural-only wire jig | Partly: no jig for interior artwork at all. Investigate a frame-only tool for the outer border, inner border and window border |
+| 4 Wire budget and tiers | **Not to be implemented.** Simplification belongs to the editor and the detail slider |
+| 5 Loop formers | **Not now.** No new fixture system without strong evidence |
+| 6 Post sizes on the build sheet | Accepted as supporting information only |
+| Slider default | Stays at 0.4 mm2: the answer to detail is a better way to build, not less detail |
+
+The workflow is now: pattern, edit, review, **stamp onto the blank, form wires against the
+stamped pattern and the build sheet, assemble on the card.**

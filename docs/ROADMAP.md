@@ -19,29 +19,23 @@ not on this list.
 
 Every item is judged by one question: does it reduce the work needed to build a real piece?
 
-### A. Close the manufacturing loop (the owner's first priority, 2026-12)
+### A. The manufacturing loop (workflow decided at the bench, 2026-12-03)
 
-Milestone: upload outline, edit, export full kit, print fixtures, build a real piece.
+Workflow: pattern, edit, review, stamp onto the blank, form wires against the stamped pattern
+and the build sheet, assemble on the card (D26). First things proven at the bench in V2: the
+registration tray and stamping work; hand placement on the stamped blank beats jig transfer;
+sharp folds are easy.
 
 | Step | State |
 |---|---|
-| A1 Forming pins placed by bend geometry | Done (software): 11 pins on the demo where V1's rule gave 2 |
-| A2 Tooling gate | Done (software). Since the owner's first export it reports but never withholds the jig (D21) |
-| A3 Fixtures built in the browser (CGAL, Web Worker, progress, cancel) | Done; verified in Chromium on the production build |
-| A4 Pattern-independent parts prebuilt, with manifest | Done; registration tray identical to V1's reference (volume within 0.002 mm3) |
-| A5 STLs, print guide and assembly guide in the zip; GPL notice | Done |
-| A6 CI builds the demo fixtures, runs `verify.py`, fails if prebuilt parts go stale | Written; not yet run on GitHub |
-| A6b Build sheet, one wire order (loading order), small-loop note | Done (software), from `PRODUCT_REVIEW.md` items 1 and 2. No numbers on the jig (owner: too crowded) |
-| **A7 The owner prints a kit and builds a card** | **Not done. Nothing above is validated until this happens** |
-| A8 Detail formers for small closed loops (`docs/DETAIL_FIXTURES.md`) | Designed; `cad/detail_formers.scad` is untested and unrendered; first step is a 30-minute coupon print |
+| Fixtures built in the browser; prebuilt standard parts; print guide; build sheet with one wire numbering | Done |
+| Kit reworked for stamp-and-place: no interior wire jig, frame-only jig to try, guide rewritten, post sizes on the build sheet | In progress (2026-12-03) |
+| The owner builds a complete card with the new kit | Not done |
+| Whether a frame-only jig helps, against forming the three loops on the mandrels and placing them on the stamped lines | Open: for the owner to try |
+| Stamp quality on dense patterns (ridges at a 0.4 mm nozzle) | Open: the owner's stamps worked; not measured |
 
-Measured: full kit for the demo in 42 s; for a real outline (26 wires, 738 points) in 66 s; for
-another at the richer default detail (67 wires, 1,081 points) in 103 s. Nine STLs, all
-watertight. That last pattern has 4 places where grooves merge; they are reported.
-
-Known gaps before A7: the wall between grooves near a shallow joint tapers to nothing (allowed,
-reported); V1's pin holes are 1.6 mm against 2.0 mm printed pins (unchecked); the guide's glue
-quantity and every step after the first press are untested; no build has been tried on a phone.
+Shelved by decision: wire budget and tiers (D28); loop formers, pin-base hardware and
+primitive-shape fixtures (D29); the all-wires transfer jig (D27).
 
 ### B. SVG as a preferred input (evidence in `research/svg.md`)
 
