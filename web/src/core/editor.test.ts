@@ -183,7 +183,9 @@ describe("editing", () => {
 
 import { boxAspect, defaultBox, dragBox, moveBox, placement } from "./crop";
 import { demoInk } from "../demo";
-import { cutList, kitWires, reportText } from "./kit";
+import { curveRuns, curveText, cutList, kitReadme, kitWires, postSizes, reportText } from "./kit";
+import { assemblyGuide, printGuide } from "./guide";
+import { buildSheet } from "./sheet";
 
 describe("crop geometry", () => {
   const PW = 1224, PH = 1584, A = 47 / 36;
@@ -209,7 +211,7 @@ describe("crop geometry", () => {
 });
 
 describe("kit", () => {
-  it("numbers the wires in loading order and lists every piece", () => {
+  it("numbers the wires in suggested order and lists every piece", () => {
     const { design, state } = derive(drawing(), []);
     const wires = kitWires(design, state);
     expect(wires.map((w) => w.n)).toEqual(wires.map((_, i) => i + 1));
@@ -221,7 +223,7 @@ describe("kit", () => {
     expect(text).toContain("Outer frame"); expect(text.match(/^  W\d+/gm)!.length).toBe(wires.length);
     expect(text.match(/^  W(\d+)/gm)!.map((l) => +l.slice(3))).toEqual(wires.map((w) => w.n));     // listed in number order
     expect(text).toMatch(/Window frame\s+166\.0 mm/);
-    expect(reportText("t", review(design, state), wires, [])).toContain("Free wires (enclose nothing, will not stand alone) ... 1");
+    expect(reportText("t", review(design, state), wires, [])).toContain("Free wires (enclose nothing, touch no other wire) ..... 1");
   });
   it("never has a wire end against a later-numbered wire, except in a cycle", () => {
     for (const ops of [[], [{ op: "set_level", level: 0 } as const]]) {
@@ -244,5 +246,88 @@ describe("kit", () => {
       }
       expect(ends).toBeGreaterThan(0);
     }
+  });
+  it("cut list and report describe the new method: a suggested order, no jig loading", () => {
+    const { design, state } = derive(drawing(), []);
+    const wires = kitWires(design, state);
+    const text = cutList("t", wires), rep = reportText("t", review(design, state), wires, []);
+    expect(text).toContain("suggested order"); expect(text).toMatch(/section by section/);
+    const d = derive(demoInk(940, 720), []);
+    expect(cutList("t", kitWires(d.design, d.state))).toMatch(/ {3}tweezers/);       // the tweezers flag stays
+    for (const t of [text, rep, kitReadme("t", "2026-12-03", ["transfer_stamp.stl", "frame_jig.stl"])]) expect(t).not.toMatch(/loading order|load them into|loaded into the jig|load the jig|flip|press block|spreader.*in this kit/i);
+    expect(rep).toContain("stamping the pattern onto the blank");
+  });
+  it("the README lists the new tools and says what is and is not tested", () => {
+    const r = kitReadme("t", "2026-12-03", ["transfer_stamp.stl", "registration_tray.stl", "frame_mandrels.stl", "frame_jig.stl", "pin_jig.stl", "tolerance_coupon.stl"]);
+    for (const w of ["transfer stamp", "registration tray", "frame mandrels", "frame jig", "pin jig", "tolerance coupon", "OPTIONAL", "BENCH STATUS"]) expect(r.toLowerCase()).toContain(w.toLowerCase());
+    expect(r).not.toMatch(/wire_jig/);
+    expect(r).toContain("There is no wire jig for the artwork");
+  });
+  it("never words a sharp fold as a problem", () => {
+    const { design, state } = derive(demoInk(940, 720), []);
+    const wires = kitWires(design, state);
+    const g = { name: "t", date: "d", wires, review: review(design, state), fixtures: [{ file: "pin_jig.stl", what: "x", prebuilt: false, included: true }, { file: "frame_jig.stl", what: "x", prebuilt: false, included: true }], pins: 3 };
+    const all = [assemblyGuide(g), printGuide(g), buildSheet("t", "d", wires, design, state), cutList("t", wires), reportText("t", g.review, wires, []), kitReadme("t", "d", ["pin_jig.stl"])].join("\n");
+    expect(all).not.toMatch(/fold[^.\n]*(difficult|hard to|tricky|avoid|problem|trouble|tight|awkward)|(difficult|hard to|tricky|avoid|problem|trouble|awkward)[^.\n]*fold/i);
+    expect(all).toMatch(/sharp fold/i);
+  });
+});
+
+// ---- post sizes: curved runs of a wire, nearest post diameter for the inside radius ----
+describe("curve runs and post sizes", () => {
+  const circle = (r: number, n = 360): Pt[] => { const p: Pt[] = []; for (let i = 0; i < n; i++) { const a = (2 * Math.PI * i) / n; p.push([20 + r * Math.cos(a), 20 + r * Math.sin(a)]); } p.push(p[0]); return p; };
+  /** integrate a path: list of [arc length mm, curvature 1/mm] pieces, starting at (0,0) heading +x */
+  const path = (pieces: [number, number][], ds = 0.05): Pt[] => {
+    let x = 0, y = 0, h = 0; const out: Pt[] = [[x, y]];
+    for (const [L, k] of pieces) for (let s = 0; s < L; s += ds) { h += k * ds; x += Math.cos(h) * ds; y += Math.sin(h) * ds; out.push([x, y]); }
+    return out;
+  };
+  it("a circle of known radius is one run at that radius, and its post is the nearest size to the INSIDE diameter", () => {
+    for (const [r, post] of [[5, 10], [2.14, 4], [8, 16], [1.64, 3]] as [number, number][]) {
+      const runs = curveRuns(circle(r), true);
+      expect(runs.length).toBe(1);
+      expect(runs[0].radius_mm).toBeGreaterThan(r * 0.95); expect(runs[0].radius_mm).toBeLessThan(r * 1.05);
+      expect(runs[0].turn_deg).toBeGreaterThan(300);
+      expect(postSizes(circle(r), true)).toEqual({ sizes: [post], gentle: false });
+    }
+  });
+  it("a gentle circle (radius over 10 mm) gets no post size, only the by-hand note", () => {
+    expect(postSizes(circle(15), true)).toEqual({ sizes: [], gentle: true });
+    expect(curveText([], true)).toBe("Gentle curve: shape it by hand.");
+  });
+  it("an S-curve of a 3 mm and an 8 mm arc gives two sizes, tighter first", () => {
+    const s = path([[(120 * Math.PI) / 180 * 3, 1 / 3], [(60 * Math.PI) / 180 * 8, -1 / 8], [4, 0]]);
+    const runs = curveRuns(s, false);
+    expect(runs.length).toBe(2);
+    expect(runs[0].sign).toBe(-runs[1].sign as 1 | -1);
+    expect(postSizes(s, false)).toEqual({ sizes: [6, 16], gentle: false });
+    expect(curveText([6, 16], false)).toBe("Curves: about 6 mm and 16 mm across (round a drill shank or post of that size).");
+  });
+  it("a square, a straight wire and a zig-zag have curves of none: sharp folds are not curves", () => {
+    const sq: Pt[] = [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]];
+    expect(postSizes(sq, true)).toEqual({ sizes: [], gentle: false });
+    expect(postSizes([[0, 0], [30, 0]], false)).toEqual({ sizes: [], gentle: false });
+    expect(postSizes([[0, 0], [8, 0], [8, 8], [16, 8], [16, 0]], false)).toEqual({ sizes: [], gentle: false });
+    expect(curveText([], false)).toBe("");
+  });
+  it("a curve between two sharp folds is found, and the folds are not counted as curve", () => {
+    const p = path([[8, 0], [Math.PI * 3, 1 / 3], [8, 0]]);          // a half circle of 3 mm radius between straights
+    const q: Pt[] = [...p, [p[p.length - 1][0], p[p.length - 1][1] + 0]];
+    const r = postSizes(q, false);
+    expect(r.sizes).toEqual([6]);
+  });
+  it("lists at most three sizes, the ones with the most arc, ascending", () => {
+    const p = path([[3, 0], [(90 * Math.PI) / 180 * 2, 1 / 2], [3, 0], [(90 * Math.PI) / 180 * 4, -1 / 4], [3, 0], [(90 * Math.PI) / 180 * 6, 1 / 6], [3, 0], [(90 * Math.PI) / 180 * 9, -1 / 9], [3, 0]]);
+    const r = postSizes(p, false);
+    expect(r.sizes.length).toBeLessThanOrEqual(3);
+    expect([...r.sizes].sort((a, b) => a - b)).toEqual(r.sizes);
+    expect(r.sizes).not.toContain(4);          // the 2 mm arc has the least arc of the four
+  });
+  it("KitWire carries the sizes", () => {
+    const { design, state } = derive(demoInk(940, 720), []);
+    const wires = kitWires(design, state);
+    for (const w of wires) expect(w.curves).toEqual(postSizes(w.points, w.closed).sizes);
+    expect(wires.some((w) => w.curves.length > 0)).toBe(true);
+    expect(wires.some((w) => w.curves.length === 0)).toBe(true);
   });
 });

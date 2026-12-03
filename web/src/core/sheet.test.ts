@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { demoInk } from "../demo";
 import type { Design, EditState, Pt, Wall } from "./graph";
-import { cutList, frameLengths, kitWires, reportText, type KitWire } from "./kit";
+import { curveText, cutList, frameLengths, kitWires, reportText, type KitWire } from "./kit";
 import { review } from "./review";
 import { derive } from "./session";
 import { buildSheet, endsText, foldPoints, LABEL_FS, MAP_SCALE, placeLabels, rectSegDist, wireDrawing } from "./sheet";
@@ -37,7 +37,7 @@ function balanced(html: string): boolean {
   return stack.length === 0;
 }
 
-describe("loading order", () => {
+describe("suggested order", () => {
   it("puts a through-wire before the stem that ends against it, even when the stem is longer, and loops first", () => {
     const { design, state } = fake([
       { id: "a1", points: [[10, 5], [15, 5]] }, { id: "a2", points: [[15, 5], [20, 5]] },     // through-wire, 10 mm
@@ -140,7 +140,7 @@ describe("build sheet", () => {
     }
   });
   it("draws each wire at true size: user units are millimetres", () => {
-    const w: KitWire = { n: 1, length_mm: 20, kind: "open", at: [0, 0], walls: [], points: [[3, 4], [23, 4]], closed: false, ends: [{ to: "free" }, { to: "free" }], folds: 0, small_loop: null };
+    const w: KitWire = { n: 1, length_mm: 20, kind: "open", at: [0, 0], walls: [], points: [[3, 4], [23, 4]], closed: false, ends: [{ to: "free" }, { to: "free" }], folds: 0, small_loop: null, curves: [], gentle: false };
     const d = wireDrawing(w);
     expect(d.box.x1 - d.box.x0).toBeCloseTo(20, 9);
     expect(d.width).toBeCloseTo(20 + 2 * 3.5, 9);
@@ -149,12 +149,27 @@ describe("build sheet", () => {
     for (const m of html.matchAll(/class="wiredraw" width="([\d.]+)mm" height="([\d.]+)mm" viewBox="0 0 ([\d.]+) ([\d.]+)"/g)) { expect(m[1]).toBe(m[3]); expect(m[2]).toBe(m[4]); }
   });
   it("marks folds, direction and the start", () => {
-    const w: KitWire = { n: 2, length_mm: 24, kind: "open", at: [0, 0], walls: [], points: [[0, 0], [12, 0], [12, 12]], closed: false, ends: [{ to: "frame" }, { to: "wire", n: 1, through: true }], folds: 1, small_loop: null };
+    const w: KitWire = { n: 2, length_mm: 24, kind: "open", at: [0, 0], walls: [], points: [[0, 0], [12, 0], [12, 12]], closed: false, ends: [{ to: "frame" }, { to: "wire", n: 1, through: true }], folds: 1, small_loop: null, curves: [], gentle: false };
     const svg = wireDrawing(w).svg;
     expect(svg.match(/class="fold"/g)!.length).toBe(1);
     expect(svg).toContain('class="arrow"'); expect(svg).toContain('class="start"');
     expect(foldPoints(w.points, false, 1)[0].at[0]).toBeCloseTo(12, 0);
     expect(endsText(w)).toBe("Starts (dot) on the frame. Ends (arrow side) against W1.");
+  });
+  it("prints one quiet curves line per curved wire, and nothing for a wire with no curves", () => {
+    const rows = html.split('<div class="row wire"').slice(1).map((r) => r.split('<div class="row')[0]);
+    expect(rows.length).toBe(wires.length);
+    wires.forEach((w, i) => {
+      const line = /<div class="curves">([^<]*)<\/div>/.exec(rows[i]);
+      const want = curveText(w.curves, w.gentle);
+      if (want) expect(line?.[1]).toBe(want); else expect(line).toBeNull();
+    });
+    expect(wires.some((w) => w.curves.length)).toBe(true);
+    expect(html).toMatch(/Curves: about [\d. ]+mm( and| across|,)/);
+  });
+  it("no longer talks about loading a jig or transferring wires", () => {
+    expect(html).not.toMatch(/load the jig|loading order|would not transfer|transfer to the card|mirrored/i);
+    expect(html).toContain("stamped");
   });
   it("escapes the project name", () => {
     const bad = buildSheet('<script>alert("x")</script> & co', "2026-12-01", wires, design, state);

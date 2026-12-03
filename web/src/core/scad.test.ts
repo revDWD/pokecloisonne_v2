@@ -21,6 +21,21 @@ describe("pattern_data.scad", () => {
     expect(num(/^frame_rects = (.*);$/m)[1]).toBe("[ [0.14,0.14,63.22,88.62,3.035], [3.861,3.861,55.778,81.178,0], [8.25,44.9,47,36,0] ]");
   });
 
+  it("framesOnly: the same frames, no wires and no pins, in both the numbers and the text", () => {
+    const full = patternData(design, state, "demo"), fr = patternData(design, state, "demo", { framesOnly: true });
+    expect(fr.frames).toEqual(full.frames);
+    expect(fr.wires).toEqual([]); expect(fr.pins).toEqual([]); expect(fr.points).toBe(0);
+    expect(fr.name).toBe(full.name);
+    expect(full.wires.length).toBeGreaterThan(0);
+    const t = patternDataScad(design, state, "demo", { framesOnly: true });
+    expect(t).toMatch(/^wires = \[\];$/m);
+    expect(t).toMatch(/^pins = \[ *\];$/m);
+    expect(t).toMatch(/^frame_rects = (.*);$/m);
+    expect(/^frame_rects = (.*);$/m.exec(t)![1]).toBe(num(/^frame_rects = (.*);$/m)[1]);
+    expect(t).toContain('pattern_name = "demo";'); expect(t).toContain("pat_card_w = 63.5; pat_card_h = 88.9;");
+    expect(patternDataScad(design, state, "demo")).toBe(text);        // the default is unchanged
+  });
+
   it("converts Y-down window coordinates to Y-up card coordinates", () => {
     const d = patternData(design, state, "demo");
     // pick a wire-bearing wall that is not shortened: closed loops keep every point

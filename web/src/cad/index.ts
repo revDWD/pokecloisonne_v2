@@ -8,16 +8,32 @@ import wireSetJig from "../../../cad/wire_set_jig.scad?raw";
 import partsJson from "../../../cad/parts.json";
 import type { BuildJob, WorkerIn, WorkerOut } from "./types";
 
-export interface FixturePart { name: string; file: string; what: string }
+/** `pattern`: which pattern_data.scad text the part is built from. "frames": the three frame rectangles only
+ *  (no wires, no pins): the frame jig is cad/wire_set_jig.scad built from that. */
+export interface FixturePart { name: string; file: string; what: string; pattern: "full" | "frames"; table: string }
 export interface BuildProgress { part: string; index: number; total: number; phase: "loading" | "building" | "done"; ms?: number }
+/** The text of pattern_data.scad for each kind of part. A bare string is the full pattern only. */
+export interface PatternTexts { full: string; frames?: string }
 
 interface PartsEntry { name: string; scad: string; pattern_dependent: boolean; defines: Record<string, unknown>; what: string }
 const TABLE = partsJson as PartsEntry[];
 
-/** The pattern-dependent fixtures (the others do not depend on the drawing). */
+/** The pattern-dependent fixtures (the others do not depend on the drawing). `table` is the cad/parts.json entry
+ *  that says which .scad file and settings to use; `what` is the wording for this kit (parts.json describes the
+ *  old flip-and-press method). */
 export const PATTERN_PARTS: FixturePart[] = [
-  ["wire_set_jig", "wire_jig.stl"], ["frame_mandrels", "frame_mandrels.stl"], ["pin_jig", "pin_jig.stl"], ["transfer_stamp", "transfer_stamp.stl"],
-].map(([name, file]) => ({ name, file, what: TABLE.find((p) => p.name === name)?.what ?? "" }));
+  { name: "transfer_stamp", table: "transfer_stamp", file: "transfer_stamp.stl", pattern: "full", what: "the key tool: stamps the pattern onto the blank, with the registration tray" },
+  { name: "frame_mandrels", table: "frame_mandrels", file: "frame_mandrels.stl", pattern: "full", what: "blocks the three frame loops are formed round" },
+  { name: "frame_jig", table: "wire_set_jig", file: "frame_jig.stl", pattern: "frames", what: "optional, untested: a pocket with only the three frame grooves, to seat the frame loops" },
+  { name: "pin_jig", table: "pin_jig", file: "pin_jig.stl", pattern: "full", what: "optional forming aid: a bending board with pegs at the bends" },
+];
+
+/** The same-for-every-card parts that ship prebuilt in web/public/fixtures and belong in this kit. The press block,
+ *  glue spreader and glue-transfer coupon of the old flip-and-press method are in that folder but are not used. */
+export const KIT_PREBUILT: { file: string; what: string }[] = [
+  { file: "tolerance_coupon.stl", what: "test print: how narrow a slot your printer makes (matters for the frame jig)" },
+  { file: "registration_tray.stl", what: "holds the blank flat and square for stamping, and later for filling and curing" },
+];
 
 const SOURCES: Record<string, string> = {
   "config.scad": config, "frame_mandrels.scad": frameMandrels, "pin_jig.scad": pinJig,
@@ -27,16 +43,19 @@ const SOURCES: Record<string, string> = {
 const abortError = () => new DOMException("fixture build aborted", "AbortError");
 
 export function buildFixtures(
-  patternDataScad: string,
+  patterns: string | PatternTexts,
   opts: { parts?: string[]; quality?: "final" | "preview"; onProgress?: (p: BuildProgress) => void; signal?: AbortSignal } = {},
 ): Promise<Record<string, Uint8Array>> {
   const quality = opts.quality ?? "final";
   const names = opts.parts ?? PATTERN_PARTS.map((p) => p.name);
+  const texts: PatternTexts = typeof patterns === "string" ? { full: patterns } : patterns;
   const picked = names.map((n) => {
     const fp = PATTERN_PARTS.find((p) => p.name === n);
-    const entry = TABLE.find((p) => p.name === n);
+    const entry = fp && TABLE.find((p) => p.name === fp.table);
     if (!fp || !entry) throw new Error(`unknown fixture part "${n}"`);
-    return { fp, entry };
+    const text = fp.pattern === "frames" ? texts.frames : texts.full;
+    if (text === undefined) throw new Error(`${n} needs the frames-only pattern text`);
+    return { fp, entry, text };
   });
   const { signal, onProgress } = opts;
   if (signal?.aborted) return Promise.reject(abortError());
@@ -55,8 +74,8 @@ export function buildFixtures(
     signal?.addEventListener("abort", onAbort);
 
     const send = () => {
-      const { fp, entry } = picked[idx];
-      const job: BuildJob = { id: idx, part: fp.name, scadFile: entry.scad, defines: entry.defines, patternDependent: entry.pattern_dependent, patternData: patternDataScad, quality, base };
+      const { fp, entry, text } = picked[idx];
+      const job: BuildJob = { id: idx, part: fp.name, scadFile: entry.scad, defines: entry.defines, patternDependent: entry.pattern_dependent, patternData: text, quality, base };
       worker.postMessage({ type: "build", job } satisfies WorkerIn);
     };
     const prog = (phase: BuildProgress["phase"], ms?: number) =>

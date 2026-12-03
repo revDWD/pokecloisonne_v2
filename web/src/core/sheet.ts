@@ -1,10 +1,11 @@
 // The build sheet: ONE self-contained HTML page (inline CSS and SVG, no scripts, nothing fetched) to print
 // at 100 % and keep at the bench. Page 1: a 3x map of the art window with every wire numbered. Then one
-// row per wire, in loading order, with the wire alone at true size, then the three frame loops, then a
-// small block of ruled lines for what happened. Wire numbers are KitWire.n (kit.ts is the one order).
+// row per wire, in suggested order, with the wire alone at true size (and, where it has curves, one quiet line
+// naming a post size to round them on), then the three frame loops, then a small block of ruled lines for
+// what happened. Wire numbers are KitWire.n (kit.ts is the one order).
 import { CARD } from "./card";
 import type { Design, EditState, Pt } from "./graph";
-import { frameLengths, type EndMeets, type KitWire } from "./kit";
+import { curveText, frameLengths, type EndMeets, type KitWire } from "./kit";
 import { LIMITS, smallLoopNote } from "./review";
 
 export const MAP_SCALE = 3;          // the wire map is the art window enlarged 3x
@@ -176,7 +177,7 @@ const endText = (e: EndMeets): string =>
 export function endsText(w: KitWire): string {
   if (w.closed || !w.ends) return "Closed loop: join it at the dot.";
   const [s, e] = w.ends;
-  if (s.to === "free" && e.to === "free") return "Both ends free: nothing for it to end against, so only its groove and the glue hold it.";
+  if (s.to === "free" && e.to === "free") return "Both ends free: it touches no other wire.";
   return `Starts (dot) ${endText(s)}. Ends (arrow side) ${endText(e)}.`;
 }
 
@@ -205,14 +206,16 @@ function wireRow(w: KitWire): string {
   bits.push(`<div class="cut"><b>Cut ${f(w.length_mm, 1)} mm</b> along the centre-line. Cut it a little long and trim to the template.</div>`);
   bits.push(`<div>${esc(endsText(w))}</div>`);
   bits.push(`<div>${w.folds ? `<b>${w.folds} sharp fold${w.folds === 1 ? "" : "s"}</b> (red ticks).` : "No sharp folds."}</div>`);
+  const curves = curveText(w.curves, w.gentle);
+  if (curves) bits.push(`<div class="curves">${esc(curves)}</div>`);
   if (w.length_mm < LIMITS.tweezers_mm) bits.push(`<div class="note">Under ${LIMITS.tweezers_mm} mm: handle with tweezers.</div>`);
   if (w.small_loop) bits.push(`<div class="note small-loop">${esc(smallLoopNote(w.small_loop))}</div>`);
-  return `<div class="row wire" data-n="${w.n}"><div class="num">${w.n}</div><div class="pic">${d.svg}</div><div class="txt">${bits.join("")}<div class="tick"><span class="box"></span> formed</div></div></div>`;
+  return `<div class="row wire" data-n="${w.n}"><div class="num">${w.n}</div><div class="pic">${d.svg}</div><div class="txt">${bits.join("")}<div class="tick"><span class="box"></span> placed</div></div></div>`;
 }
 
 function frameRow(name: string, mm: number, i: number): string {
   const icon = `<svg xmlns="http://www.w3.org/2000/svg" class="frameicon" width="26mm" height="16mm" viewBox="0 0 26 16" role="img" aria-label="${esc(name)}, not to scale"><rect x="${3 + i * 2}" y="${3 + i * 1.5}" width="${20 - i * 4}" height="${10 - i * 3}" rx="${i === 0 ? 2 : 0}" fill="none" stroke="#222" stroke-width="0.5"/></svg>`;
-  return `<div class="row frame"><div class="num">F${i + 1}</div><div class="pic">${icon}</div><div class="txt"><div class="cut"><b>${esc(name)}: cut ${f(mm, 1)} mm</b></div><div>Closed loop. Wrap it round the frame mandrel (notch ${i + 1}), butt the two ends and slide it off.</div><div class="tick"><span class="box"></span> formed</div></div></div>`;
+  return `<div class="row frame"><div class="num">F${i + 1}</div><div class="pic">${icon}</div><div class="txt"><div class="cut"><b>${esc(name)}: cut ${f(mm, 1)} mm</b></div><div>Closed loop. Wrap it round the frame mandrel (notch ${i + 1}), butt the two ends and slide it off. Check it against the stamped line.</div><div class="tick"><span class="box"></span> formed</div></div></div>`;
 }
 
 const CSS = `
@@ -235,6 +238,7 @@ p{margin:0 0 2mm}
 .txt>div{margin:0 0 1mm}
 .cut b{font-size:11pt}
 .note{color:#7a2a00}
+.curves{color:#555;font-size:9pt}
 .small-loop{border-left:1mm solid #c0392b;padding-left:2mm}
 .tick{margin-top:2mm}
 .box{display:inline-block;width:5mm;height:5mm;border:0.4mm solid #111;vertical-align:middle;margin-right:2mm}
@@ -254,17 +258,17 @@ export function buildSheet(name: string, date: string, wires: KitWire[], design:
   html.push(`<div class="head"><div><h1>${esc(name)}: build sheet</h1><div class="sub">${esc(date)} &middot; ${ordered.length} art wire${ordered.length === 1 ? "" : "s"}, ${f(total, 0)} mm, and 3 frame loops</div><p><b>Print at 100 % (no scaling).</b> Check the 50 mm bar with a ruler before you cut anything.</p></div><div>${bar()}</div></div>`);
   html.push(`<h2>Wire map</h2>`);
   html.push(mapSvg(ordered, design));
-  html.push(`<p class="cap">The art window enlarged 3 times, as the card looks from the front. The number beside each wire is the order you load the jig in: W1 goes in first. The dot shows which wire a number belongs to. The jig itself is mirrored, so left and right swap when you look into it. Nothing is numbered on the printed jig.</p>`);
-  html.push(`<h2>Art wires, in loading order</h2>`);
-  html.push(`<p class="cap">Each wire is drawn alone at true size. The black dot is where to start bending; the blue arrow shows the direction. Tick the box when the wire is formed and checked against the drawing.${small ? ` ${small} small loop${small === 1 ? "" : "s"} marked in red: information only, the shape is still yours to keep.` : ""}</p>`);
+  html.push(`<p class="cap">The art window enlarged 3 times, as the card looks from the front. The number beside each wire is its name on this sheet, the cut list and the guides. The numbers run in a suggested order, large shapes before the pieces that butt against them, but working section by section is fine. The dot shows which wire a number belongs to. Nothing is numbered on the stamped card: match each wire to the stamped line.</p>`);
+  html.push(`<h2>Art wires, in suggested order</h2>`);
+  html.push(`<p class="cap">Each wire is drawn alone at true size. The black dot is where to start bending; the blue arrow shows the direction; red ticks mark sharp folds. Form the wire against its drawing and check it against the stamped line on the card, then tick the box once it is on the card. Post sizes, where given, are only a suggestion for what to round a curve on.${small ? ` ${small} small loop${small === 1 ? "" : "s"} marked in red: information only, the shape is still yours to keep.` : ""}</p>`);
   for (const w of ordered) html.push(wireRow(w));
   html.push(`<h2>Frame loops</h2>`);
-  html.push(`<p class="cap">Wrap round the frame mandrel. Icons are not to scale. Lengths are the same as the cut list.</p>`);
+  html.push(`<p class="cap">Wrap round the frame mandrel, then lay the loop on its stamped line. Icons are not to scale. Lengths are the same as the cut list.</p>`);
   frames.forEach(([n, mm], i) => html.push(frameRow(n, mm, i)));
-  html.push(`<div class="notes"><h2>Build notes</h2><p class="cap">Write down what happened: which wires would not transfer, and any print problems. This is what the next version of the kit is calibrated from.</p>`);
-  for (const t of ["Wires that would not transfer to the card:", "Print problems (jig, mandrels, tray):", "Anything else:"]) html.push(`<div class="ruled"><span>${esc(t)}</span></div>`);
+  html.push(`<div class="notes"><h2>Build notes</h2><p class="cap">Write down what happened: the ink and pressure that worked for the stamp, the glue you used and how long it took to go tacky, and any print problems. This is what the next version of the kit is calibrated from.</p>`);
+  for (const t of ["Ink and stamping pressure that worked:", "Glue (brand, amount) and time until tacky:", "Print problems (stamp, tray, mandrels):", "Anything else:"]) html.push(`<div class="ruled"><span>${esc(t)}</span></div>`);
   html.push(`<div class="ruled"></div></div>`);
-  html.push(`<p class="cap">Wire: flat, ${CARD.wire} mm thick, 1.0 mm tall, on edge. Every limit in this kit is assumed and has not been bench-tested.</p>`);
+  html.push(`<p class="cap">Wire: flat, ${CARD.wire} mm thick, 1.0 mm tall, on edge. Stamping and placing wires section by section has been bench-tested by the owner; glue brand and amount, curing and filling have not.</p>`);
   html.push(`</body></html>`);
   return html.join("\n");
 }

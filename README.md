@@ -37,11 +37,9 @@ Everything runs in the browser. Nothing is uploaded and there is no backend.
 | Editing: tap a line on / off, draw a wire (close a gap, split a cell, free wire), merge two cells, colour a cell, detail slider, gap suggestions, undo / redo | Works |
 | Whole-card view with the three frame wires; master pattern SVG download | Works |
 | Manufacturability review (off by default, one button): small cell, narrow cell, short wire, free wire, wire that separates nothing | Works; every limit is an assumption from V1, not bench-tested |
-| Export manufacturing kit (.zip): master pattern, print template, preview, cut list, report, print guide, assembly guide, `pattern_data.scad`, project | Works |
-| 3D-printable fixtures in the kit: wire jig, frame mandrels, pin jig, transfer stamp built in the browser for the pattern (about a minute); registration tray, tolerance coupon, press block, glue spreader, transfer coupon prebuilt | Works in Chromium; all STLs watertight. **Never printed from V2** |
-| Build sheet in the kit (`manufacturing/build_sheet.html`): enlarged wire map with numbers beside the wires, one true-size row per wire with cut length and what each end meets, a notes block for the bench. Wires are numbered once, in the order they are loaded into the jig, everywhere | Works; prints at true size (50 mm bar measured in Chromium) |
-| Small-loop note in the review (information only, never blocks) | Works; threshold assumed |
-| Tooling check: places where wires cross or two grooves are too close to print are reported and marked G in the review; the jig is always made | Works; thresholds assumed |
+| Export manufacturing kit (.zip), built for the stamp-and-place workflow the owner validated at the bench: previews (preview, numbered pattern, true-size template), manufacturing (assembly guide, print guide, build sheet, cut list, report, project file), stl | Works |
+| 3D-printable parts in the kit: transfer stamp, frame mandrels, frame-only jig (to try), pin jig (optional) built in the browser for the pattern; registration tray and tolerance coupon prebuilt | Works in Chromium; all STLs watertight; a 67-wire pattern exports in about 48 s. Stamp and tray are bench-proven by the owner; the frame jig is untried |
+| Build sheet: wire map, one true-size row per wire, post sizes for curves (supporting information), bench notes | Works |
 | Project file, autosave, resume | Works |
 | Cloisonné styling pass | Experimental checkbox |
 | Bend-aware smoothing (wobble removed, deliberate corners and junctions kept), crossing check, tight-curve check | Works; software-checked, limits assumed |

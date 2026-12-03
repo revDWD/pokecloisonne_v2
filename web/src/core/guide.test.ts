@@ -6,16 +6,16 @@ import type { Review } from "./review";
 
 const review = (over: Partial<Review> = {}): Review => ({ wires: 6, wire_mm: 100, cells: 5, free: 0, issues: [], flagged: new Set(), corners: 0, ...over });
 const wire = (n: number, length_mm: number, kind: KitWire["kind"]): KitWire =>
-  ({ n, length_mm, kind, at: [1, 1], walls: [], points: [[0, 0], [length_mm, 0]], closed: false, ends: kind === "loop" ? null : [{ to: "free" }, { to: "free" }], folds: 0, small_loop: null });
+  ({ n, length_mm, kind, at: [1, 1], walls: [], points: [[0, 0], [length_mm, 0]], closed: false, ends: kind === "loop" ? null : [{ to: "free" }, { to: "free" }], folds: 0, small_loop: null, curves: [], gentle: false });
 
 const fixtures = [
   { file: "tolerance_coupon.stl", what: "slot-clearance test print", prebuilt: true, included: true },
-  { file: "registration_tray.stl", what: "datum-corner tray for fill / cure", prebuilt: true, included: true },
-  { file: "press_block.stl", what: "block pressed on the blank's back", prebuilt: true, included: true },
-  { file: "glue_spreader.stl", what: "notched spreader", prebuilt: true, included: false },
-  { file: "wire_jig.stl", what: "groove fixture", prebuilt: false, included: true },
-  { file: "frame_mandrels.stl", what: "frame blocks", prebuilt: false, included: true },
+  { file: "registration_tray.stl", what: "holds the blank flat and square", prebuilt: true, included: true },
+  { file: "transfer_stamp.stl", what: "stamps the pattern onto the blank", prebuilt: false, included: true },
+  { file: "frame_mandrels.stl", what: "blocks the frame loops are formed round", prebuilt: false, included: true },
+  { file: "frame_jig.stl", what: "optional frame grooves", prebuilt: false, included: true },
   { file: "pin_jig.stl", what: "bending board", prebuilt: false, included: false },
+  { file: "press_block.stl", what: "old press block", prebuilt: true, included: false },
 ];
 
 const base = (over: Partial<GuideInput> = {}): GuideInput => ({
@@ -36,13 +36,19 @@ describe("fixtures", () => {
       }
     }
   });
-  it("prints the coupon first, then the tray, then the pattern parts", () => {
-    const s = printGuide(base());
-    const order = ["tolerance_coupon.stl", "registration_tray.stl", "wire_jig.stl"].map((f) => s.indexOf(f, s.indexOf("## Print order")));
+  it("prints the coupon, the tray, the stamp and the mandrels in that order, then the optional parts", () => {
+    const s = printGuide(base({ fixtures: fixtures.map((f) => (f.file === "pin_jig.stl" ? { ...f, included: true } : f)) }));
+    const from = s.indexOf("## Print order");
+    const order = ["tolerance_coupon.stl", "registration_tray.stl", "transfer_stamp.stl", "frame_mandrels.stl", "frame_jig.stl", "pin_jig.stl"].map((f) => s.indexOf(f, from));
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(s).toContain("Prebuilt");
     expect(s).toContain("Made for this pattern");
+    const o = s.slice(from);
+    expect(o).toMatch(/Optional: print the frame jig/); expect(o).toMatch(/Optional: print the pin jig/);
+  });
+  it("has no wire jig, press, spreader or transfer coupon anywhere", () => {
+    for (const md of [assemblyGuide(base()), printGuide(base())]) expect(md).not.toMatch(/wire jig|press block|spreader|rubber band|transfer coupon|wire_jig/i);
   });
 });
 
@@ -66,22 +72,35 @@ describe("pattern callouts", () => {
     const g = base({ wires: [wire(1, 40, "open"), wire(2, 8, "free")] });
     expect(assemblyGuide(g)).toContain("1 free wire (W2)");
   });
-  it("forms and loads in the same number order, with the logic said once", () => {
+  it("says the number order is only a suggestion and that working section by section is fine", () => {
     const md = assemblyGuide(base());
-    expect(section(md, "Form the art wires")).toContain("in number order");
-    const load = section(md, "Load the wire jig");
-    expect(load).toContain("in number order, W1 first to W6 last");
-    expect(load).toContain("after the wire it ends against");
-    expect(load).not.toMatch(/longest go in first|closed loops and free pieces/);     // no second ordering
+    expect(md).toContain("suggested order");
+    expect(md).toContain("large shapes before the pieces that butt against them");
+    expect(md).toContain("Working section by section is fine");
     expect(md).toContain("build_sheet.html");
+    expect(md).not.toMatch(/loading order|load the jig|loaded into|load them/i);
   });
-  it("keeps detail-tool wires in the one order", () => {
-    const g = base({ detail: [{ n: 5, tool: "round-nose pliers" }, { n: 6, tool: "round-nose pliers" }] });
-    const md = assemblyGuide(g);
-    const detailStep = md.split("\n").find((l) => /^\d+\. Form these wires on the detail tool/.test(l))!;
-    expect(detailStep).toContain("W5"); expect(detailStep).toContain("W6");
-    expect(detailStep).toContain("until their number comes up");
-    expect(section(md, "Load the wire jig")).toContain("W1 first to W6 last");
+  it("is the validated workflow: stamp, glue only the lines you place, tacky, place, section by section", () => {
+    const md = assemblyGuide(base());
+    const stamp = section(md, "Stamp the pattern onto the blank"), work = section(md, "Form and place the art wires, section by section");
+    expect(stamp).toMatch(/registration tray/); expect(stamp).toMatch(/L-shaped fence/);
+    expect(work).toMatch(/\*\*only\*\* on the stamped lines you are about to place/);
+    expect(work).toMatch(/until the glue is tacky/);
+    expect(work.indexOf("tacky")).toBeLessThan(work.indexOf("set it on its stamped line"));
+    expect(md).not.toMatch(/turn(ed)? (the whole stack )?over|flip|drop-out|tap the back|jig is mirrored|about half/i);
+  });
+  it("does not invent ink advice", () => {
+    const md = assemblyGuide(base());
+    expect(md).toContain("ink the ridges lightly");
+    expect(md).toMatch(/no tested advice on which ink or how much pressure/);
+    expect(md).not.toMatch(/\d+ ?(seconds|s)\b.*ink|ink.*\d+ ?(seconds|minutes)/i);
+  });
+  it("describes the frame jig as optional, experimental and untested, only when it is in the kit", () => {
+    const md = assemblyGuide(base());
+    expect(md).toMatch(/Optional and experimental: try seating the loops in the frame jig/);
+    expect(md).toContain("Nobody has tried this yet");
+    const without = assemblyGuide(base({ fixtures: fixtures.map((f) => (f.file === "frame_jig.stl" ? { ...f, included: false } : f)) }));
+    expect(without).not.toMatch(/frame jig|frame_jig/);
   });
   it("lists review issues before cutting wire only when there are some", () => {
     expect(assemblyGuide(base())).not.toContain("before you cut any wire");
@@ -93,16 +112,29 @@ describe("pattern callouts", () => {
 });
 
 describe("honesty and form", () => {
-  it("has the About box and the first-trial statement near the top", () => {
+  it("has the About box near the top, with what is bench-tested and what is not", () => {
     const md = assemblyGuide(base());
     expect(md.indexOf("About this guide")).toBeGreaterThan(0);
     expect(md.indexOf("About this guide")).toBeLessThan(md.indexOf("## "));
-    expect(md).toContain("about half");
-    expect(md).toContain("not tested");
-    expect(md).toContain("0.7 to 0.9 g");
+    const box = md.slice(0, md.indexOf("## "));
+    const tested = box.slice(box.indexOf("Bench-tested by the owner"), box.indexOf("Not tested yet"));
+    const untested = box.slice(box.indexOf("Not tested yet"));
+    expect(tested).toMatch(/Stamping the pattern onto the blank, with the blank in the registration tray and the transfer stamp/);
+    expect(tested).toMatch(/Gluing only the lines you are working on, waiting until the glue is tacky/);
+    expect(tested).toMatch(/Sharp folds form easily/);
+    expect(untested).toMatch(/Which glue, and how much/);
+    expect(untested).toMatch(/Curing time and filling/);
+    expect(untested).toMatch(/frame jig/);
+    expect(untested).not.toMatch(/stamping|sharp fold/i);
+    expect(tested).not.toMatch(/glue brand|curing|frame jig/i);
+  });
+  it("mentions post sizes only as a suggestion, and never words a fold as hard", () => {
+    const md = assemblyGuide(base());
+    expect(md).toMatch(/only a suggestion/);
+    expect(md).not.toMatch(/fold[^.\n]*(difficult|hard to|tricky|avoid|problem|awkward)/i);
   });
   it("has no undefined or NaN, and numbers its steps consecutively", () => {
-    const variants = [base(), base({ detail: [{ n: 6, tool: "t" }], pins: 1 }), base({ wires: [], fixtures: [] }), base({ pins: 0 })];
+    const variants = [base(), base({ pins: 1 }), base({ wires: [], fixtures: [] }), base({ pins: 0 })];
     for (const g of variants) for (const md of [assemblyGuide(g), printGuide(g)]) {
       expect(md).not.toMatch(/undefined|NaN/);
     }

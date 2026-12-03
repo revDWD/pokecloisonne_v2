@@ -6,6 +6,7 @@ import { buildFixtures, PATTERN_PARTS, type BuildProgress } from "./index";
 
 const { design, state } = derive(demoInk(), []);
 const pattern = patternDataScad(design, state, "demo");
+const patterns = { full: pattern, frames: patternDataScad(design, state, "demo", { framesOnly: true }) };
 
 /** triangle count in the binary STL header must match the file length */
 export function stlOk(b: Uint8Array): { tris: number; ok: boolean } {
@@ -20,14 +21,14 @@ w.runAll = async (quality: "final" | "preview", parts?: string[]) => {
   const log: BuildProgress[] = [], t0 = performance.now(), stamp: Record<string, number> = {};
   let peak = 0;
   const timer = setInterval(() => { peak = Math.max(peak, heap() ?? 0); }, 100);
-  const res = await buildFixtures(pattern, { quality, parts, onProgress: (p) => { log.push(p); stamp[p.part + ":" + p.phase] = performance.now() - t0; } });
+  const res = await buildFixtures(patterns, { quality, parts, onProgress: (p) => { log.push(p); stamp[p.part + ":" + p.phase] = performance.now() - t0; } });
   clearInterval(timer);
   const files = Object.fromEntries(Object.entries(res).map(([k, v]) => [k, { bytes: v.length, ...stlOk(v), b64: b64(v) }]));
   return { totalMs: performance.now() - t0, peakMainHeap: peak, log, stamp, files, patternBytes: pattern.length };
 };
 w.runAbort = async () => {
   const ac = new AbortController(); const t0 = performance.now();
-  const p = buildFixtures(pattern, { quality: "final", signal: ac.signal, onProgress: (x) => { if (x.phase === "building") setTimeout(() => ac.abort(), 1500); } });
+  const p = buildFixtures(patterns, { quality: "final", signal: ac.signal, onProgress: (x) => { if (x.phase === "building") setTimeout(() => ac.abort(), 1500); } });
   try { await p; return "resolved?!"; } catch (e) { return { name: (e as Error).name, ms: performance.now() - t0 }; }
 };
 w.runBad = async () => {
