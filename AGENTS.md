@@ -28,6 +28,7 @@ Read this first, then the documents it points to. Update section 5 whenever the 
 | Cloudflare plan and runbook | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 | Decisions taken, and questions waiting for the owner | [docs/DECISIONS.md](docs/DECISIONS.md) |
 | Proposal for Cloisonné Studio (general platform, AI candidates, style engine) | [docs/STUDIO_PROPOSAL.md](docs/STUDIO_PROPOSAL.md) |
+| David's Cloisonne Tool: measured findings and proposed architecture (round 2) | [docs/DCT_PROPOSAL.md](docs/DCT_PROPOSAL.md) |
 | Milestones | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | Raw research behind all of the above | [docs/research/](docs/research/) |
 
@@ -116,5 +117,7 @@ message whether the change was software-checked only.
   waits on the owner's answers in its section 10 (reopening D11, model downloads, scope).
 - 2026-12-05, owner's answers (`docs/DECISIONS.md` DCT1 to DCT7): the general platform is a
   separate product, "David's Cloisonne Tool", on its own subdomain. PokeCloisonne stays as it is;
-  do not generalise the card app. A second round of research (`docs/research/dct_*.md`) is under way.
+  do not generalise the card app. Second round done: ten reports (`docs/research/dct_*.md`, five of
+  them measured on original generated test art kept outside the repo) and `docs/DCT_PROPOSAL.md`.
+  Waiting on its section 9.
 - Waiting on the owner: `docs/DECISIONS.md` Q-list. Wanted from the owner: sample SVG files; agreement to copy V1's `cad/` here.
