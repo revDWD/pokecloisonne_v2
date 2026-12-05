@@ -1,6 +1,12 @@
 # Cloisonné Studio: product vision and technical architecture proposal
 
-2026-12-05. **Proposal only: nothing here is built, and no decision in `DECISIONS.md` is changed
+2026-12-05. **Owner's response, same day (`DECISIONS.md` DCT1 to DCT7):** the platform becomes a
+**separate product and deployment, "David's Cloisonne Tool"**, not a preset of PokeCloisonne;
+the first piece is 12 x 12 in on copper; enamel and modern fills are both in scope; D11 is
+reopened for the new product; D13 awaits a comparison of in-browser and server-side inference.
+Sections 1, 3, 8 and 9 below are superseded where they say otherwise.
+
+**Proposal only: nothing here is built, and no decision in `DECISIONS.md` is changed
 by this document.** It synthesises six independent investigations, each written by a separate
 agent without seeing the others:
 

@@ -114,4 +114,7 @@ message whether the change was software-checked only.
 - 2026-12-05, Studio investigation: six independent reports (`docs/research/studio_*.md`) and a
   synthesis, `docs/STUDIO_PROPOSAL.md`. Proposal only: no decision changed, nothing built. It
   waits on the owner's answers in its section 10 (reopening D11, model downloads, scope).
+- 2026-12-05, owner's answers (`docs/DECISIONS.md` DCT1 to DCT7): the general platform is a
+  separate product, "David's Cloisonne Tool", on its own subdomain. PokeCloisonne stays as it is;
+  do not generalise the card app. A second round of research (`docs/research/dct_*.md`) is under way.
 - Waiting on the owner: `docs/DECISIONS.md` Q-list. Wanted from the owner: sample SVG files; agreement to copy V1's `cad/` here.

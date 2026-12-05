@@ -49,6 +49,22 @@ Dated 2026-12-01 unless noted. "Evidence" says what the decision rests on.
 D1 and D2 now describe the colour experiment only. D3, D4, D6, D7 (as content and rules to
 carry over), D9 and D10 stand.
 
+## David's Cloisonne Tool: a separate product (owner, 2026-12-05)
+
+The owner's answers to `STUDIO_PROPOSAL.md` section 10. They apply to the new product only; **none
+of them changes a PokeCloisonne decision above.** PokeCloisonne stays as it is: the specialised,
+validated card product.
+
+| # | Decision | Notes |
+|---|---|---|
+| DCT1 | **Separate product, separate deployment.** PokeCloisonne (pokecloisonne.abbydavid.com) is kept as is. A second project on its own subdomain, working name **David's Cloisonne Tool**, is the experimental platform. Technology, workflow, editor, review, build sheets, tooling generation and project concepts are reused wherever possible | Reverses the proposal's "same product" recommendation. Generalisation work must not destabilise the card workflow. Repository form (separate repo, shared-core monorepo, or fork with shared libraries) under evaluation: `research/dct_repo_strategy.md` |
+| DCT2 | **D11 reopened for David's Cloisonne Tool:** model-assisted candidate generation is in scope. AI proposes; the human decides | D11 still holds for PokeCloisonne |
+| DCT3 | D13 (nothing leaves the browser) and model downloads: **not decided.** The owner wants a practical comparison of in-browser and server-side inference first, and values capability over purity: revisit assumptions if the gain is large, avoid complexity if it is marginal | `research/dct_inference.md`, `research/dct_model_benchmark.md` |
+| DCT4 | Input priority: 1 illustrations, 2 hand drawings, 3 SVG artwork, 4 logos, 5 photographs. Photographs stay in scope as a long-term objective, not a launch requirement | |
+| DCT5 | First piece: about **12 x 12 in (305 x 305 mm), nature vignette (forest, wildlife, botanical), on copper.** Do not optimise around card dimensions | `research/dct_manufacturing.md`, `research/dct_scale.md` |
+| DCT6 | **Fill media: both modern (coloured sand, resin, other modern fills) and traditional (vitreous enamel).** The architecture must not assume one filling method, even if early manufacturing assumptions differ | |
+| DCT7 | Flagship styles, in order: **Minimalist, Japanese-inspired, Art Nouveau.** The goal is genuinely different artistic interpretations of the same source image, not smoothing | `research/dct_style_*.md` |
+
 ## Waiting for the owner
 
 | # | Question | Why it matters | Default if unanswered |
