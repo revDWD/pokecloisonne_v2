@@ -65,6 +65,9 @@ junction, and the owner's judgement on what "cloisonné-like" should look like o
 
 ### D. Cloisonné Studio (general pieces, no card)
 
+Superseded in detail by the 2026-12-05 proposal, `STUDIO_PROPOSAL.md` (not yet decided by the
+owner). The paragraph below is the original sketch.
+
 The engine, editor, review and kit text do not depend on the card except through three places:
 the 47 x 36 mm window, the three frame wires, and the fixtures. Plan: a **piece profile**
 (outline shape and size in millimetres, border wire or none, wire size) chosen at the start;

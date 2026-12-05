@@ -27,6 +27,7 @@ Read this first, then the documents it points to. Update section 5 whenever the 
 | Physical rules and their evidence level, kit contents | [docs/MANUFACTURING.md](docs/MANUFACTURING.md) |
 | Cloudflare plan and runbook | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 | Decisions taken, and questions waiting for the owner | [docs/DECISIONS.md](docs/DECISIONS.md) |
+| Proposal for Cloisonné Studio (general platform, AI candidates, style engine) | [docs/STUDIO_PROPOSAL.md](docs/STUDIO_PROPOSAL.md) |
 | Milestones | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | Raw research behind all of the above | [docs/research/](docs/research/) |
 
@@ -110,4 +111,7 @@ message whether the change was software-checked only.
   `docs/WORKFLOW_REVIEW.md`). No interior wire jig, no wire budget or tiers, no generated
   formers. Sharp folds are easy and never a warning. Do not reintroduce any of these without
   new bench evidence from the owner.
+- 2026-12-05, Studio investigation: six independent reports (`docs/research/studio_*.md`) and a
+  synthesis, `docs/STUDIO_PROPOSAL.md`. Proposal only: no decision changed, nothing built. It
+  waits on the owner's answers in its section 10 (reopening D11, model downloads, scope).
 - Waiting on the owner: `docs/DECISIONS.md` Q-list. Wanted from the owner: sample SVG files; agreement to copy V1's `cad/` here.
