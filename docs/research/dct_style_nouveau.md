@@ -135,6 +135,88 @@ Goal: from one **original** nature image, produce 4 candidate ink masks side by 
 - **Licences**: ControlNet lineart checkpoint is OpenRAIL-M (source above), Informative-Drawings MIT (source above), SAM and Grasset/Mucha reference art not checked; original art only in the repo; the owner's own images stay out of third-party services unless allowed (question 6).
 - **Fidelity**: poster and jewel candidates drop or rewrite parts of the source; the owner should see a "kept / dropped / added" overlay on request, not by default.
 
+## 7. Prototype results (run 2026-12-05)
+
+Run for real on four original test images (`dct/testset/`: `ill_iris_fern`, `ill_owl_branch`, `hand_oak_leaves`, `svg_leaf_branch`). Candidates A to D were written as ink masks (1500 px long side, 4 px line = 0.8 mm at 305 mm, 0.2 mm/px) and passed through the shared harness (`dct/harness/run.mjs --size 305`, the repo's `interpretOutline`, default detail level, styled pass off). Nothing in the repo was changed. All numbers below are **measured in software**; no physical claim.
+
+Files (scratchpad, may be cleared): code `dct/style_nouveau/nv.py` and `cands.py`; ink masks `dct/style_nouveau/ink/<image>_<A..D>.png`; harness output `dct/style_nouveau/out/`; contact sheets (source plus four pattern previews, each labelled with cells, wires and total wire length):
+- `dct/style_nouveau/sheets/ill_iris_fern.png`
+- `dct/style_nouveau/sheets/ill_owl_branch.png`
+- `dct/style_nouveau/sheets/hand_oak_leaves.png`
+- `dct/style_nouveau/sheets/svg_leaf_branch.png`
+
+### 7.1 What was built (and what was not)
+
+**No neural model was used.** Everything is OpenCV, SciPy and scikit-image on CPU. The "scene understanding" was stand-ins: Lab k-means colour regions with a mode filter, GrabCut with a one-box subject hint (the "click"), and a border-colour test for the background. Real segmentation (SAM-class) and line extraction (Informative-Drawings) were **not run**, so every U-class result below is a lower bound.
+
+Shared core: colour regions -> region boundaries -> skeleton -> trace into paths -> **chains joined through junctions where two ends leave most collinearly** (the tangent-continuity step, op 5) -> per-chain Gaussian smoothing with ends pinned -> ink.
+
+| Cand. | What it does in this prototype |
+|---|---|
+| A Leaded window | 9 colour regions, small ones merged (min 3500 px, about 140 mm2); chains simplified to straight facets (Douglas-Peucker, 1 mm); the six longest chains plus every chain on the subject outline drawn as a **band cell** (two wires with an 1.6 mm strip between); plain double frame |
+| B Poster | GrabCut subject; subject gets detail regions; background merged to few big regions; **variable-width band contour** round the subject (width 5 to 7 mm, angle-modulated); **halo** of two rings and 16 petals behind the head; **arch frame** (two lines); spiral tendrils in the two spandrels |
+| C Jewel | background regions merged into one open cell; non-background boundaries smoothed; **leaf veins** (midrib on the medial axis plus side veins at 38 degrees to the leaf edge) in elongated regions; **wobbling superellipse cartouche** clips everything |
+| D Whiplash | finer regions (min 700 px); chains smoothed with sigma 3 mm; **tendrils** branch off long chains where free space allows (curl whose curvature grows along its length), up to 60 |
+
+### 7.2 Numbers (harness, 305 mm wide)
+
+| Image | A cells / wires / wire m | B | C | D |
+|---|---|---|---|---|
+| iris fern | 132 / 134 / 11.3 | 94 / 107 / 7.3 | 478 / 498 / 12.3 | 304 / 406 / 15.2 |
+| owl branch | 89 / 87 / 11.2 | 46 / 55 / 5.3 | 755 / 762 / 14.3 | 208 / 283 / 13.4 |
+| oak (engraving) | 106 / 105 / 9.5 | 38 / 48 / 4.2 | 452 / 458 / 10.0 | 252 / 335 / 12.6 |
+| leaf branch (svg) | 29 / 26 / 4.6 | 41 / 45 / 2.4 | 122 / 129 / 3.8 | 25 / 47 / 3.1 |
+
+Timings (4 shared cores, torch not used): GrabCut 0.3 to 2 s; candidate generation 1.8 to 20 s each (D is slowest: tendril clearance maps); harness 0.8 to 3.9 s each. A whole image, four candidates and four harness runs, took roughly 1 to 2 minutes wall time with other agents running. Minimum cell area in every output is 1.4 mm2 or more; the iris poster and iris leaded window are the lowest (1.4 and 1.9 mm2), D is the highest (up to 10.9 mm2, because smoothing merges slivers). All outputs were read by the engine without error. The preview fill colours are the engine's arbitrary tints, not source colours.
+
+### 7.3 Looking at the sheets as a maker would
+
+**Genuinely different interpretations (kept even on a weak segmentation):**
+- **B Poster** is the strongest. On iris and owl it reads at a glance as a different object: framed in an arch, subject outlined by a swelling band, a halo of petals behind it. Cell count drops to 91 to 94 on the iris and 46 on the owl, against 132 and 89 for A, because the background collapses to a few big cells. That is a different *composition*, not a different line quality. It is also the only candidate that adds ornament.
+- **C Jewel** differs by *openness*: one big empty ground cell, an organic outline, and fine veins in leaves. On the clean svg leaf branch the veined leaves are the best-looking single result in the whole run (three leaves with 6 to 8 vein cells each). On the busier images it is too dense in the corners.
+- **A Leaded window** is distinct from the source in a narrower way: straight facets, uniform medium pieces, heavy band lines on the subject and a frame. It reads as stained glass on the owl and iris.
+
+**Variations rather than interpretations:**
+- **D Whiplash** is the same cell structure as the source with smoother chains and curls added. On the clean svg it is pleasing (the curls read as vine tendrils around the leaves); on the owl and iris it adds noise: 54 to 60 small free curls inside already-busy areas. As built, it is **a variation of the source, not a new interpretation**. The tendrils are free branches, and the engine's review would count them as free wire.
+- A and D, and C outside its leaves, all keep the source's regions. If the owner wants "genuinely different", the difference has to come from composition (B), selective omission (C), or ornament (B frame, halo), not from curve fitting.
+
+### 7.4 What worked and what did not
+
+Worked:
+- Chain joining with a collinearity test (dot product below -0.6) followed by pinned-end smoothing: no crossings and no engine errors on any of the 16 outputs. It runs in about 1 s of the 2 to 20 s.
+- **Band cells survive the engine**: the harness reads them as narrow cells along the subject outline (1.6 mm wide). Not bench-tested as a physical fill.
+- The halo, arch frame, cartouche and vein generators are short (20 to 50 lines each) and deterministic.
+- Browser feasibility: every step is classical geometry. Timings are Python, 2 to 20 s; a TypeScript port is expected to be of the same order (opinion).
+
+Did not work:
+- **Colour k-means is a poor stand-in for scene understanding.** On the iris, yellow petals merge with green stem; on the owl, sky and leaves share regions. The candidates inherit these errors. This is the single biggest limit on all four.
+- **Tonal and hand-drawn art** (the oak engraving) is wrong input for colour regions: the output regions follow shading, not drawn lines. It needs line extraction first (Informative-Drawings or XDoG), not run here.
+- **C veins went onto tree branches** on the owl, because "elongated region" is not "leaf". That needs a leaf label (detector or VLM), as in my op 2.
+- **B's subject mask** (GrabCut from one box) is crude: on the iris it took the whole plant; on the oak GrabCut failed and a fallback ellipse was used. The halo and band then sit on a wrong silhouette. In the product this is a click plus a refine step, which is exactly where "the maker decides".
+- The spandrel tendrils in B were too small and are fixed in position; a stem leaves the corner at an unconvincing angle. Needs real work.
+- A's straight facets cut some thin curved regions into polygon shards.
+- D tendrils ignore meaning: they do not link motifs, they just curl into free space.
+- I did not run any diffusion or SAM. Whether a model gives a step change is **untested**.
+
+### 7.5 What needs models and what does not
+
+| Needs no model (done here) | Needs a model (not run) |
+|---|---|
+| Chain joining, smoothing, band cells, frame, halo, cartouche, vein generator, tendrils, convexity-free faceting | Good subject and leaf/flower/animal masks (SAM-class plus labels) |
+| Region merging by colour on flat art (svg, illustration) | Line extraction from tonal and hand art |
+| | Anything that redraws (diffusion + lineart ControlNet); I did not try it and still advise it as an optional proposer only |
+
+For a clean illustration or SVG, the no-model route already gives A to D. For photographs and engravings, a model is a precondition, not a polish.
+
+### 7.6 Recommendations from the run
+
+1. **Lead with B and C as the Art Nouveau flagships**, and make "composition" knobs (halo, frame, openness) primary; present D as a "Flow" strength on every candidate rather than a candidate of its own.
+2. Replace colour k-means with real masks before judging A to C again; this run cannot separate "the style idea is weak" from "the segmentation is weak" (it is mostly the latter).
+3. Treat the subject click and a leaf/not-leaf toggle as first-class editor tools; the prototype needed both and guessed.
+4. Keep band cells as a tool the maker applies to chosen edges; they worked in the engine but need a bench trial and a DCT wire specification.
+5. Make tendrils connect motifs (leaf base to stem), not curl into empty space.
+6. The harness uses engine constants in mm (min cell 3 mm2 etc.) that were designed for the 47 x 36 mm card; at 305 mm they are still read as real millimetres, so their review output on these runs should not be trusted for DCT.
+
 ## Top recommendations
 
 1. Build **chain-level flow refit plus tendrils** (ops 5 to 7) first. It is browser geometry, reuses `chainWires` and `smoothPath`, and is what makes Art Nouveau read as more than smoothing.
