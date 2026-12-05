@@ -276,3 +276,88 @@ Rule 8 (look at the picture) applies: the verdict is the montage, not the metric
    outline-first with colour chosen later?
 6. Is a server-side model call acceptable for this style's candidate step, given that candidates
    are saved results and the editor stays in the browser?
+
+## 7. Prototype results (run 2026-12-05, CPU, 2 threads, shared box)
+
+Everything below was run for real [measured]. Scripts: `/tmp/claude-0/s/847422254891/scratchpad/dct/style_minimalist/gen.py`
+and `sheet.py`; ink masks in `.../style_minimalist/ink/`, harness output in `.../out/`, contact sheets in
+`.../sheets/{fox,heron,handfox,waves}.png` (source + four candidate patterns, each labelled with the
+harness's cell, wire and wire-length counts at `--size 305`). Images: `ill_fox_forest`, `ill_heron_reeds`,
+`hand_fox_ferns` (scan-style linocut drawing), `svg_waves_mountain`. Candidate C (one line) was not built.
+
+Models: SAM ViT-base (`facebook/sam-vit-base`, not MobileSAM: the transformers path was the quickest to
+run), Depth Anything V2 Small (`depth-anything/Depth-Anything-V2-Small-hf`), OpenCV k-means in Lab. No
+VLM; the subject was chosen by 4 to 6 hand-placed click points (the "maker clicks the subject" path).
+Ink was drawn at 2000 px, 0.9 mm line, then run through the repo engine unmodified.
+
+**Timings [measured, 512 to 1024 px working size]**
+
+| Step | Time |
+|---|---|
+| SAM image encode (once per image) | 11 to 22 s (varies with box load) |
+| SAM subject from clicks | 0.3 to 0.7 s |
+| SAM 7 x 7 point grid decode | 10 to 13 s |
+| Depth Anything V2 Small | 3 to 4 s |
+| A, B, D, E geometry (OpenCV) | 0.01 to 1.4 s each |
+| Engine (`interpretOutline`) per candidate | 1.0 to 2.2 s |
+| Whole image, all four candidates | about 35 to 45 s |
+
+**What worked**
+- **A, silhouette (needs SAM, or a matte):** the fox and mountain outlines are clean after a 5 px blur and
+  a 3 px polygon simplification. Result: 2 cells, 1 wire (718 mm) on the fox. This is a real, buildable,
+  unmistakably minimalist pattern, and the engine accepts it with no edits. The heron lost its crown and
+  reads a little like a duck: the mask is good enough to be a candidate, not to be final.
+- **B on a high-contrast drawing:** `hand_fox_ferns` with k = 2 gives the best single result of the whole run: the fox face
+  as one field with eyes, nose and ear shadows as small islands, 20 cells, 19 wires. The fern background is
+  gone. It needed no model at all. The "importance" idea worked in miniature: patches inside the subject
+  kept a 0.15 % floor, background patches a 2 % floor [code in `gen.py`].
+- **E, subject + far line (needs SAM and depth):** fox 6 cells and heron 5 cells: a quiet field with
+  one subject and one or two long lines. The heron version is the nicest composition of the run.
+- On the **flat SVG art** (waves/mountains) A and B are cheap and legible: B (k = 4) kept mountain, sun and
+  both trees as five cells; A kept only the mountain range.
+
+**What did not work**
+- **B on the colourful illustration and the painted heron** (k = 3 or 4): blobby, noisy regions, 43 cells
+  and 4.8 km of wire on the fox. Colour clusters follow texture, not objects. Lab k-means without a
+  semantic prior is not minimalism; it needs the subject mask and a much larger area floor, or a smarter
+  merge (op 6).
+- **D, geometric shapes (my version):** poor on every image. A 7 x 7 SAM grid yields masks that are parts of
+  textures (grass, bark), and snapping them to hull-polygons produced jagged, arbitrary shapes
+  (74 cells, 83 wires on the fox; 4.5 km). Only the sun circle and the triangular trees on the SVG snapped
+  as an artist would. The "kinds" list shows most shapes fell through to a generic polygon. This candidate
+  needs semantic parts (a detector or VLM naming "ear, tail, trunk") and a shape library, not an unsorted
+  grid. **Do not judge the concept by this result.**
+- **A on the scanned drawing:** SAM merged the fox with the fern background (a huge blob). Dense line
+  art defeats a click prompt; the colour-field route (B) worked there instead.
+- Ink touching the picture border produced thin slivers in a few E and D cells.
+
+**Which candidates are genuinely different interpretations**
+- **A, B (on the drawing) and E are different artists:** A is the animal alone; B is the animal's *features* as
+  coloured patches; E is the animal in an empty field with one long line (wire: 1 / 19 / 5 for the fox-face case).
+  They differ in what is kept, in wire count (an order of magnitude), and in composition.
+- **A and E share the same silhouette** (E is A plus a far-line and a different smoothing). Treat E as a
+  *variation* of A unless the far line carries meaning; on the fox the depth-derived line was an arbitrary
+  vertical edge, so E is weaker there than on the heron.
+- B and D on the illustrations are not interpretations, they are noise. Do not offer them.
+
+**What needs models and what does not**
+- No model: B on high-contrast art, all fitting and smoothing, palette reduction, area floors, merge by
+  importance once an importance map exists.
+- Model required: A and E (subject mask; SAM with 4 to 6 clicks worked, an automatic matte such as U2-Net
+  is untested here), E's far line (depth; 3 to 4 s), D (semantic parts, not built).
+- Server or browser: all models here ran in under 25 s on 2 CPU threads, so a server is comfortable; a
+  small matte model in the browser is plausible, SAM ViT-base (about 375 MB) is not [opinion].
+
+**Manufacturing read of the results [measured via harness, assumed limits]**: A, E and B on the drawing have
+no cell under 3 mm2 and wire runs of 0.7 to 3 m for a 305 mm piece. Cells are large (the fox silhouette's
+background cell is 17,846 mm2 at the smallest): the new "largest unbroken cell" check (section 4) would
+fire on A and E for every medium. That is the right outcome for a minimalist piece and means the check must
+inform, not block.
+
+**Updated recommendations**
+1. Keep A (silhouette), a smarter B (subject-aware tone fields) and E (subject + one meaningful line) as the
+   minimalist family. Re-run D only with semantic parts.
+2. A click-the-subject UI is sufficient for A and E. Ship that before any automatic subject choice.
+3. B must use the subject mask and a large floor outside it; plain k-means is a demonstration, not a product.
+4. Next experiment: automatic matte (U2-Net or RMBG) versus 4-click SAM; a VLM or detector for D's parts;
+   a meaning-based far line (the actual horizon or ground edge) for E; ink that never touches the border.
