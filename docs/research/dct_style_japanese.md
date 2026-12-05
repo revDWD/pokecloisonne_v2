@@ -255,3 +255,117 @@ small-cell count per candidate, and a look at the previews (rule 8).
 6. Does the maker want candidate names to mention the artistic tradition (Yasuyuki, ukiyo-e) or
    only plain design principles?
 7. Is a server-side segmentation or diffusion model acceptable for the first prototype?
+
+---
+
+## 9. Prototype results (run 2026-12-05)
+
+Labels: **[measured]** run this session on the shared box (4 cores, load average 8 at times, so timings are
+pessimistic); **[seen]** I looked at the previews; **[opinion]**. Code: `dct/style_japanese/work/` (`gen.py`,
+`run_all.py`, `seg*.py`, `sheet.py`), inks in `dct/style_japanese/out/`, harness output in `dct/style_japanese/pat/`,
+sheets in `dct/style_japanese/sheets/` (all under `/tmp/claude-0/s/847422254891/scratchpad/`, scratch, not in the repo).
+
+### 9.1 What was run
+- Images: `ill_heron_reeds` (colour illustration), `hand_heron_reeds` (line drawing, scan-simulated), `ill_lake_pines`
+  (colour illustration), `svg_waves_mountain` (cropped to its central 700 x 700 px so the canvas is square).
+- Models (CPU, 2 threads): DETR-ResNet-50 (`facebook/detr-resnet-50`) for "bird" boxes and `facebook/sam-vit-base` for masks.
+  No other model. Everything else is OpenCV / scikit-image / numpy: mean-shift + k-means posterise, region boundaries,
+  skeletons, Hough segments, contour tracing, a scallop generator.
+- Each candidate is a 2000 x 2000 ink PNG (wire 5 px = 0.76 mm at 305 mm), run through `harness/run.mjs --size 305x305`.
+
+### 9.2 Results per image (default detail level 0.632 mm; harness stats, [measured])
+
+| Image | J1 fine | J2 contour + waves | J3 sparse | J4 emblem |
+|---|---|---|---|---|
+| ill_heron_reeds | 624 cells / 740 wires / 16.7 m | 602 / 651 / 8.7 m | 13 / 41 / 1.4 m | 89 / 119 / 4.8 m |
+| hand_heron_reeds | 43 / 143 / 5.4 m | 777 / 805 / 9.7 m | 5 / 20 / 1.1 m | 91 / 103 / 4.4 m |
+| ill_lake_pines | 271 / 363 / 11.1 m | 505 / 549 / 6.6 m | 17 / 36 / 0.9 m | 90 / 121 / 4.4 m |
+| svg_waves_mountain | 13 / 17 / 1.5 m | 1026 / 1025 / 11.0 m | 2 / 1 / 0.7 m | 91 / 90 / 4.0 m |
+
+Cells under the assumed 3 mm2: J1 has 29 (heron) and 4 (lake); J2 has 7 (heron); all others 0 or 1. Baselines for the same
+images with the app's plain threshold were 183 to 366 cells and 12 to 16 m of wire (README of the infrastructure), so the
+candidates are not simply "less ink than baseline": J1 on the colour heron is denser than the baseline.
+
+### 9.3 Wave motif: measured wire counts [measured]
+Scallop field (seigaiha-like, R = arc radius, rings = concentric arcs per scallop) in a 100 x 60 mm block, 305 mm canvas:
+
+| R (mm) | 1 ring | 2 rings | 3 rings |
+|---|---|---|---|
+| 5 | 209 wires, 2.3 m, smallest cell 24 mm2 | 454, 3.5 m, 6.1 mm2 | 669, 4.5 m, **2.8 mm2 (below 3)** |
+| 7 | 112, 1.7 m, 48 mm2 | 232, 2.5 m, 12 mm2 | 341, 3.3 m, 6.5 mm2 |
+| 10 | 56, 1.2 m, 98 mm2 | 109, 1.7 m, 25 mm2 | 164, 2.3 m, 12 mm2 |
+| 14 | 26, 0.8 m, 194 mm2 | 57, 1.3 m, 51 mm2 | 89, 1.7 m, 26 mm2 |
+
+- Wire count scales about 1/R2 (R 5 to 10: 209 to 56 at one ring, close to the factor 4 predicted); wire length scales about 1/R.
+  My section-6.2 estimate (about 240 arcs for R = 5 mm in this block) was close to the 209 measured at one ring (circle centres on this
+  layout: one per R2); more rings multiply the count.
+- Wires here are **not chained**: each arc is one wire, so a 100 x 60 mm wave band at R = 7 mm, 2 rings costs 232 separate
+  short wires. That is the real cost of a motif. In the candidates, J2 used R = 7 mm, 2 rings and J4 R = 8 mm, 1 ring.
+- Motif generation takes under 1 s. Whole-pipeline "wave area" is the dominant wire cost in J2: the svg J2 is 1025 wires, almost all waves.
+
+### 9.4 What worked [seen]
+1. **Three of the four candidates are different interpretations, not variations.** On the colour heron the sheet reads as
+   three different pieces of work: J2 (bold single contour, a pattern field, a few free reeds), J3 (small figure off-centre
+   in a large empty ground), J4 (a bird in a ring with a wave base). Same source, different composition, wire density and
+   motif. J1 is the same drawing as the source, only simplified, so it is the "as drawn" reference rather than a Japanese reading.
+2. **Subject mask + omission carries the style.** A SAM mask from a DETR box gave a clean heron (illustration); the contour
+   plus interior keylines (k = 3 posterise inside the mask) reads as a woodblock key line. Wire total drops 12x (16.7 m to 1.4 m) from J1 to J3.
+3. **Scallop motif is cheap to generate and readable** at 100 x 60 mm; the harness filled cells without errors.
+4. **Pipelines are fast.** Generation 0.3 to 6 s per image; harness 0.8 to 3.5 s per candidate; DETR 2 s; SAM 13 to 17 s per
+   mask (2 threads, busy box). Four candidates for one image took about 15 s of Python plus about 8 s of harness, after masks.
+
+### 9.5 What did not work [seen]
+- **Reed "strokes".** Hough-selected near-vertical segments (drawn with a slight bow) look like random slashes, not like
+  grouped reeds. They lack the rhythm (grouping, tapering growth from the water). A real reed motif needs a generator
+  (clustered, base-anchored stems), not edge picking. J3 and J2 on the heron are weakest here.
+- **Subject mask on the hand drawing needed human clicks.** DETR found no bird in the line drawing; a box prompt grabbed the
+  reed clump; point prompts (4 positive, 4 negative, chosen by me) gave a good mask but still missed the legs and the beak
+  tip. So "needs a model" is really "needs a model plus a click".
+- **Water mask.** SAM point prompts gave a workable water region on the illustrations but it leaks onto reeds and is jagged;
+  scallops clipped to it look like a stamped blob (J2 heron, lake). The svg water was a hand rule (below the mountain base).
+  A maker would need to draw the water area. For the hand drawing, a fixed bottom band stands in for water: it looks like an
+  unrelated pattern strip.
+- **Region boundaries double thick outlines.** On the svg (and any art with heavy outlines) posterise boundaries give a doubled
+  line (visible in an early svg J1 run); I switched line-art inputs to skeleton extraction. Colour art needs a separate path.
+- **Open line drawings give few cells.** hand J1: 43 cells from 143 wires because many strokes do not close. This is the
+  existing gap-closing problem, not the style's.
+- **J3 can over-omit.** Lake J3 and svg J3 keep a single tree or a mountain edge; svg J3 has 2 cells and 1 wire. A reader
+  would see "a tree", not "a lake scene". Salience needs to keep a hero and one supporting element (the sun, the far
+  mountain), which is a design rule I did not implement.
+- Not done: off-centre placement checked against subject size beyond a fixed scale 0.78; kamon geometry other than ring + circle;
+  gradient hints; per-region detail thresholds in the engine (J1 faked them by composing masks upstream).
+
+### 9.6 Needs a model, or not
+| Step | Model? | Evidence |
+|---|---|---|
+| Subject mask on an illustration | SAM-base + DETR box (or a click) | Good result, 15 s CPU |
+| Subject mask on a line drawing | SAM with point prompts | Needs a person's clicks |
+| Contour, interior keylines, omission, composition shift, ring frame, scallop motif | No | Pure numpy/OpenCV, under 1 s |
+| Water / sky / ground regions | Weak with SAM points; a maker's drawn region is more reliable | See 9.5 |
+| Reed motif | No model; needs a better generator | 9.5 |
+| Line-art restyle (J5, diffusion) | Yes, not attempted | Parked |
+
+### 9.7 Verdict, honestly [opinion]
+- The Japanese-inspired family is **mostly geometry and composition, with a model needed only for the subject mask**. That is
+  good news for the browser-first rule: the only server-ish step is SAM-base (about 375 MB), which could run in-browser
+  (ONNX) or on a server, once per image.
+- Genuinely different: J2, J3, J4 against each other and against J1. J1 and "baseline" are the same family.
+- The weakest part is the ground: reeds, water boundary and sky. The motif generator needs a region the maker draws or confirms.
+- J4 (emblem) looks the most finished and is the least dependent on the source's details; J3 is the most Japanese-feeling but
+  needs the hero + supporting element rule.
+- For fixed-width wire the wave motif is the dominant wire spend: at R = 7 mm, 2 rings it is 232 wires per 6000 mm2. At
+  the flagship 305 x 305 mm scale (93,000 mm2) a full-field wave of the same type would be about 3,600 wires [calc from 9.3]; R = 14 mm,
+  1 ring brings that to about 400.
+
+### Top recommendations (update)
+1. Keep subject mask + omission + composition as the core of the style engine; ship SAM-based "tap the subject" and let the
+   maker paint water and sky regions.
+2. Build a proper **reed / stem generator** (clustered stems anchored to the ground, with slight curvature variety) before showing
+   J2 or J3 to the owner; the Hough lines should not ship.
+3. Add per-region detail levels to the engine so J1 is a real option and not composed upstream.
+4. Report motif cost in the candidate card ("232 wires, 12 mm2 smallest cell") from the harness numbers.
+
+### Questions for the owner (new)
+1. Is a wave field of 200 to 4,000 separate short wires acceptable at the flagship scale, or should motifs be limited to a band?
+2. Should the maker draw the water / sky / ground regions, or should I try prompt-based segmentation with a click budget?
+3. Is the emblem frame (J4) worth keeping as a candidate type for the 305 mm piece, or only for small cards?
