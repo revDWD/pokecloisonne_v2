@@ -65,6 +65,17 @@ validated card product.
 | DCT6 | **Fill media: both modern (coloured sand, resin, other modern fills) and traditional (vitreous enamel).** The architecture must not assume one filling method, even if early manufacturing assumptions differ | |
 | DCT7 | Flagship styles, in order: **Minimalist, Japanese-inspired, Art Nouveau.** The goal is genuinely different artistic interpretations of the same source image, not smoothing | `research/dct_style_*.md` |
 
+### Owner's decisions on the round-2 findings (2026-12-07)
+
+| # | Decision | Notes |
+|---|---|---|
+| DCT8 | Repository: separate project, **`Davids-Cloisonne-Tool`** (created by the owner). PokeCloisonne is not restructured; ideas and code are borrowed where useful; any shared core waits until both mature | `research/dct_repo_strategy.md` |
+| DCT9 | **No API-dependent architecture, no server inference, no cloud-hosted model workflow.** Browser-first. Keep investigating SlimSAM, PiDiNet and TEED. Keep the server seam in the architecture, but spend no implementation effort on it | `DCT_PROPOSAL.md` section 3 |
+| DCT10 | The first milestone is **artistic**: can the tool generate compelling cloisonné interpretations? The 12 in tooling workflow is the long-term goal, not the current focus | |
+| DCT11 | **No new styles for now.** Develop only what showed promise: Minimalist (silhouette; subject + horizon), Japanese-inspired (sparse off-centre; emblem; wave treatments), Art Nouveau (halo; poster; vein structures; organic framing). Three excellent styles over ten mediocre ones | `research/dct_style_*.md` |
+| DCT12 | **First demonstration:** one canonical source image (heron, stork, crane, fox, woodland or marsh) that reliably becomes a Minimalist, a Japanese-inspired and an Art Nouveau interpretation, meaningfully different from each other | Next step: a gallery from one source image, judged on composition and manufacturability |
+| DCT13 | Fill stays data-driven and medium-agnostic. The owner's current workflow: **gold wire and coloured sand / modern fills**; no kiln yet. Nothing may lock out enamel later | |
+
 ## Waiting for the owner
 
 | # | Question | Why it matters | Default if unanswered |

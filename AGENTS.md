@@ -120,4 +120,8 @@ message whether the change was software-checked only.
   do not generalise the card app. Second round done: ten reports (`docs/research/dct_*.md`, five of
   them measured on original generated test art kept outside the repo) and `docs/DCT_PROPOSAL.md`.
   Waiting on its section 9.
+- 2026-12-07, owner's answers (`docs/DECISIONS.md` DCT8 to DCT13): separate repo
+  `Davids-Cloisonne-Tool`; browser only, no server inference; first milestone is artistic: a
+  gallery showing one source image as Minimalist, Japanese-inspired and Art Nouveau
+  interpretations. Gallery exploration under way.
 - Waiting on the owner: `docs/DECISIONS.md` Q-list. Wanted from the owner: sample SVG files; agreement to copy V1's `cad/` here.
