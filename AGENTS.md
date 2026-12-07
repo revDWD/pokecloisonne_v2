@@ -29,6 +29,7 @@ Read this first, then the documents it points to. Update section 5 whenever the 
 | Decisions taken, and questions waiting for the owner | [docs/DECISIONS.md](docs/DECISIONS.md) |
 | Proposal for Cloisonné Studio (general platform, AI candidates, style engine) | [docs/STUDIO_PROPOSAL.md](docs/STUDIO_PROPOSAL.md) |
 | David's Cloisonne Tool: measured findings and proposed architecture (round 2) | [docs/DCT_PROPOSAL.md](docs/DCT_PROPOSAL.md) |
+| DCT style gallery, round 3: one heron in three styles, results and next steps | [docs/DCT_GALLERY.md](docs/DCT_GALLERY.md) |
 | Milestones | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | Raw research behind all of the above | [docs/research/](docs/research/) |
 
@@ -123,5 +124,10 @@ message whether the change was software-checked only.
 - 2026-12-07, owner's answers (`docs/DECISIONS.md` DCT8 to DCT13): separate repo
   `Davids-Cloisonne-Tool`; browser only, no server inference; first milestone is artistic: a
   gallery showing one source image as Minimalist, Japanese-inspired and Art Nouveau
-  interpretations. Gallery exploration under way.
+  interpretations.
+- 2026-12-07, gallery round done (`docs/DCT_GALLERY.md`). It holds twelve plates of one heron, four per
+  style, plus reliability runs on a painted heron and a fox. Images and the scratch programmes are
+  kept outside the repo. The three styles are clearly different, as an independent reviewer
+  confirmed. The weak link is the shared subject outline: ragged tips, wandering interior lines, and
+  a broken fox. Waiting on the owner's verdict on artistic direction.
 - Waiting on the owner: `docs/DECISIONS.md` Q-list. Wanted from the owner: sample SVG files; agreement to copy V1's `cad/` here.
