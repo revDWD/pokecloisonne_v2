@@ -134,4 +134,5 @@ message whether the change was software-checked only.
   build Minimalist M3 and Japanese-inspired J3a. DCT work continues in `revDWD/Davids-Cloisonne-Tool`;
   nothing in this repository changes for it.
 - 2026-12-08, golden kit test (`web/src/core/kitfiles.test.ts`, DCT phase 0): `kitFiles()` assembles the zip contents purely; a snapshot of every file's path and SHA-256 fails if any kit byte changes (the preview PNG is a fixed stand-in; STL not covered). Known crash reproduced in a skipped test: crossing strokes make `stitch()` throw.
+- 2026-12-08, stitch fix: `stitch()` follows the junction joins `chainWires` made (`Wire.links`, from `pairEnds` in `graph.ts`) instead of re-joining walls by where their ends lie, and never throws; a chain that cannot be laid out is split or left out with a note under WIRE NOTES in `report.txt`. The known crash passes; a 200-drawing fuzz in `kitfiles.test.ts` checks every wall is used once. Golden kit bytes unchanged.
 - Waiting on the owner: `docs/DECISIONS.md` Q-list. Wanted from the owner: sample SVG files; agreement to copy V1's `cad/` here.

@@ -44,16 +44,36 @@ const pathDist = (p: Pt, pts: Pt[]) => { let d = Infinity; for (let i = 1; i < p
  *   3. within that, longest first (long boundary wires before small interior ones).
  *  Two wires that end against each other in a cycle cannot both go first: the longer one does. */
 export function kitWires(design: Design, s: EditState): KitWire[] {
+  return kitWireList(design, s).wires;
+}
+
+/** kitWires, plus notes for report.txt about any chain that could not be laid out as one wire. One
+ *  wire never stops the kit: a chain that does not run as one path is split into simple wires (every
+ *  wall used once), and one that cannot be laid out at all is left out with a note. */
+export function kitWireList(design: Design, s: EditState): { wires: KitWire[]; notes: string[] } {
   const byId = new Map<string, Wall>(design.walls.map((w) => [w.id, w]));
   const [WW, WH] = design.window_mm;
-  const chains = chainWires(design, s).map((c) => {
-    const walls = c.walls.map((id) => byId.get(id)!), st = stitch(walls);
-    const longest = walls.reduce((a, b) => (b.length_mm > a.length_mm ? b : a));
-    // a chain is a loop if every junction it touches is used twice, i.e. it has no loose end
-    const ends = new Map<string, number>();
-    for (const wl of walls) if (!wl.closed) for (const p of [wl.points[0], wl.points[wl.points.length - 1]]) { const k = p[0].toFixed(3) + "," + p[1].toFixed(3); ends.set(k, (ends.get(k) ?? 0) + 1); }
-    const loop = walls.every((wl) => wl.closed) || [...ends.values()].every((x) => x % 2 === 0);
-    return { c, st, kind: walls[0].free ? "free" as const : loop ? "loop" as const : "open" as const, at: midpoint(longest.points) };
+  const notes: string[] = [];
+  const where = (walls: (Wall | undefined)[]) => {
+    const p = walls.find((w) => w && w.points.length)?.points[0];
+    return p ? `at (${p[0].toFixed(1)}, ${p[1].toFixed(1)}) mm in the art window` : "somewhere in the art window";
+  };
+  const chains = chainWires(design, s).flatMap((c) => {
+    const all = c.walls.map((id) => byId.get(id)!);
+    let pieces: ReturnType<typeof stitch>;
+    try { pieces = stitch(all, c.links); }
+    catch {
+      notes.push(`A wire of ${c.walls.length} line(s), ${c.length_mm.toFixed(0)} mm, ${where(all)} could not be laid out and is not in this kit. Check the pattern there.`);
+      return [];
+    }
+    if (pieces.length > 1)
+      notes.push(`A wire ${where(all)} does not run as one path through its junctions; it is listed as ${pieces.length} separate wires.`);
+    return pieces.map((st) => {
+      const walls = st.walls.map((id) => byId.get(id)!);
+      const longest = walls.reduce((a, b) => (b.length_mm > a.length_mm ? b : a));
+      const wire = pieces.length === 1 ? c : { walls: st.walls, length_mm: walls.reduce((t, w) => t + w.length_mm, 0) };
+      return { c: wire, st, kind: walls[0].free ? "free" as const : st.closed ? "loop" as const : "open" as const, at: midpoint(longest.points) };
+    });
   });
   const N = chains.length;
   // what each end of each open chain meets: raw (index-based) first, numbers after the order is known
@@ -94,7 +114,7 @@ export function kitWires(design: Design, s: EditState): KitWire[] {
   const order = chains.map((_, i) => i).sort((a, b) =>
     level[a] - level[b] || Number(chains[b].st.closed) - Number(chains[a].st.closed) || chains[b].c.length_mm - chains[a].c.length_mm || a - b);
   const num = new Map<number, number>(order.map((i, k) => [i, k + 1]));
-  return order.map((i) => {
+  const wires = order.map((i) => {
     const ch = chains[i], r = raw[i];
     const to = (e: Raw): EndMeets => (e.to === "wire" ? { to: "wire", n: num.get(e.j)!, through: e.through } : e);
     return {
@@ -105,6 +125,7 @@ export function kitWires(design: Design, s: EditState): KitWire[] {
       ...(({ sizes, gentle }) => ({ curves: sizes, gentle }))(postSizes(ch.st.points, ch.st.closed)),
     };
   });
+  return { wires, notes };
 }
 
 
@@ -274,7 +295,7 @@ export function cutList(name: string, wires: KitWire[]): string {
   ].join("\n");
 }
 
-export function reportText(name: string, rv: Review, wires: KitWire[], notes: string[]): string {
+export function reportText(name: string, rv: Review, wires: KitWire[], notes: string[], wireNotes: string[] = []): string {
   const count = (k: string) => rv.issues.filter((i) => i.kind === k).length;
   const lens = wires.map((w) => w.length_mm);
   return [
@@ -302,6 +323,7 @@ export function reportText(name: string, rv: Review, wires: KitWire[], notes: st
     `  assembly effort and time. Look the pattern over before cutting wire.`,
     ``,
     ...(rv.issues.length ? [`DETAIL`, ...rv.issues.map((i) => `  at (${i.at[0].toFixed(1)}, ${i.at[1].toFixed(1)}) mm in the art window: ${i.message}`), ``] : []),
+    ...(wireNotes.length ? [`WIRE NOTES`, ...wireNotes.map((n) => `  ${n}`), ``] : []),
     ...(notes.length ? [`SOURCE NOTES`, ...notes.map((n) => `  ${n}`), ``] : []),
   ].join("\n");
 }

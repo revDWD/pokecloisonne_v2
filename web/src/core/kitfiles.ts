@@ -2,7 +2,7 @@ import { strToU8 } from "fflate";
 import { CARD, cardSvg } from "./card";
 import type { Design, EditState } from "./graph";
 import { assemblyGuide, printGuide } from "./guide";
-import { annotations, cutList, kitReadme, kitWires, reportText } from "./kit";
+import { annotations, cutList, kitReadme, kitWireList, reportText } from "./kit";
 import { review } from "./review";
 import { patternDataScad } from "./scad";
 import { serialize, type Project } from "./session";
@@ -25,7 +25,7 @@ export interface KitFileInput {
 /** Everything that goes into the kit zip, as path -> bytes. No DOM, no clock. */
 export function kitFiles(k: KitFileInput): Record<string, Uint8Array> {
   const { name, date, design, state, project, stl, stlNote } = k;
-  const rv = review(design, state), wires = kitWires(design, state);
+  const rv = review(design, state), { wires, notes: wireNotes } = kitWireList(design, state);
   const guideIn = { name, date, wires, review: rv, fixtures: k.fixtures, pins: k.pins };
   return {
     "README.txt": strToU8(kitReadme(name, date, k.fixtures.filter((f) => f.included).map((f) => f.file), stlNote)),
@@ -34,7 +34,7 @@ export function kitFiles(k: KitFileInput): Record<string, Uint8Array> {
     "previews/preview.png": k.previewPng,
     "manufacturing/build_sheet.html": strToU8(buildSheet(name, date, wires, design, state)),
     "manufacturing/cut_list.txt": strToU8(cutList(name, wires)),
-    "manufacturing/report.txt": strToU8(reportText(name, rv, wires, [...k.ingestWarnings, ...(stlNote ? [stlNote] : [])])),
+    "manufacturing/report.txt": strToU8(reportText(name, rv, wires, [...k.ingestWarnings, ...(stlNote ? [stlNote] : [])], wireNotes)),
     "manufacturing/assembly_guide.md": strToU8(assemblyGuide(guideIn)),
     "manufacturing/print_guide.md": strToU8(printGuide(guideIn)),
     "manufacturing/pattern_data.scad": strToU8(patternDataScad(design, state, name)),

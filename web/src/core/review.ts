@@ -118,10 +118,12 @@ export function review(design: Design, s: EditState): Review {
   for (const w of wires) {
     const first = byId.get(w.walls[0])!;
     if (!first.free) {
-      let st: ReturnType<typeof stitch> | null = null;
-      try { st = stitch(w.walls.map((id) => byId.get(id)!)); } catch { /* a chain that does not join up is reported elsewhere */ }
-      const sl = st && smallLoop(st.points, st.closed);
-      if (sl) issues.push({ kind: "small_loop", at: mid(st!.points), walls: w.walls, message: smallLoopNote(sl) });
+      let pieces: ReturnType<typeof stitch> = [];
+      try { pieces = stitch(w.walls.map((id) => byId.get(id)!), w.links); } catch { /* a chain that cannot be laid out is reported in the kit */ }
+      for (const st of pieces) {
+        const sl = smallLoop(st.points, st.closed);
+        if (sl) issues.push({ kind: "small_loop", at: mid(st.points), walls: pieces.length === 1 ? w.walls : st.walls, message: smallLoopNote(sl) });
+      }
     }
     if (first.free)
       issues.push({ kind: "free_wire", at: mid(first.points), walls: w.walls, message: sagitta(first.points) >= STAND_SAGITTA_MM ? `Free wire, ${w.length_mm.toFixed(0)} mm: curved enough to stand, but it encloses nothing` : `Free wire, ${w.length_mm.toFixed(0)} mm: nearly straight, so it will not stand on its own` });

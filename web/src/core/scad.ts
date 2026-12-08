@@ -9,7 +9,7 @@
 //   pins          [[x,y], ..]                forming-pin centres (pin_jig only), inside of each bend
 // V2 coordinates are millimetres, Y DOWN from the card's top-left; wires live in the art window.
 import { CARD } from "./card";
-import { chainWires, type Design, type EditState, type Pt, type Wall } from "./graph";
+import { chainWires, pairEnds, type Design, type EditState, type Pt, type Wall } from "./graph";
 
 /** V1 defaults (model.py PatternParams / WireSpec) that the generator needs. */
 export const SCAD_DEFAULTS = {
@@ -32,7 +32,7 @@ export interface ScadWire {
   /** wire polyline in V2 art-window millimetres, one continuous path (closed loops repeat the first point) */
   points: Pt[];
   closed: boolean;
-  walls: string[];
+  walls: string[];                // in the order stitch() was given them, not along the path
 }
 
 const key = (p: Pt) => p[0].toFixed(3) + "," + p[1].toFixed(3);
@@ -43,49 +43,66 @@ export function fnum(v: number, nd = 2): string {
   return s === "-0" || s === "" ? "0" : s;
 }
 
-/** Order the walls of one chained wire into one continuous polyline. A chain is a path or a
- *  cycle (each junction end has at most one partner). The join point of two walls is written once. */
-export function stitch(walls: Wall[]): ScadWire {
-  const ids = walls.map((w) => w.id);
-  if (walls.length === 1) {
-    const w = walls[0], pts = w.points.map((p) => [p[0], p[1]] as Pt);
-    const closed = w.closed || key(pts[0]) === key(pts[pts.length - 1]);
-    if (closed && key(pts[0]) !== key(pts[pts.length - 1])) pts.push([pts[0][0], pts[0][1]]);
-    return { points: pts, closed: closed && pts.length > 2, walls: ids };
+/** Lay the walls of one chained wire out as continuous polylines, following `links` (chainWires' joins;
+ *  derived from the walls with pairEnds when not given). Each end has at most one partner, so the walls
+ *  of one chainWires entry give exactly one path or cycle. Never throws: walls the links do not reach
+ *  (which should not happen) start a further piece, so every wall is used exactly once. The join point
+ *  of two walls is written once; a closed piece repeats its first point. */
+export function stitch(walls: Wall[], links: [string, string][] = pairEnds(walls)): ScadWire[] {
+  const index = new Map(walls.map((w, i) => [w.id, i]));
+  const partner = new Map<string, [number, 0 | 1]>();
+  for (const [x, y] of links) {
+    const ex = endRef(x, index), ey = endRef(y, index);
+    if (!ex || !ey) continue;
+    partner.set(x, ey); partner.set(y, ex);
   }
-  const ends = new Map<string, number[]>();
-  walls.forEach((w, i) => {
-    for (const p of [w.points[0], w.points[w.points.length - 1]]) ends.set(key(p), [...(ends.get(key(p)) ?? []), i]);
-  });
-  const start = walls.findIndex((w) => (ends.get(key(w.points[0])) ?? []).length === 1);
-  // open chain: begin at a wall with a loose end, oriented so that loose end comes first
-  let first = 0, flip = false;
-  if (start >= 0) first = start;
-  else {
-    const j = walls.findIndex((w) => (ends.get(key(w.points[w.points.length - 1])) ?? []).length === 1);
-    if (j >= 0) { first = j; flip = true; }
+  const used = new Set<number>(), pieces: ScadWire[] = [];
+  const free = (i: number, end: 0 | 1) => { const q = partner.get(walls[i].id + ":" + end); return !q || used.has(q[0]); };
+  while (used.size < walls.length) {
+    const rest = walls.map((_, i) => i).filter((i) => !used.has(i));
+    // an open path begins at a wall with an end that continues nowhere, oriented so that end comes first
+    let first = rest.find((i) => free(i, 0)), flip = false;
+    if (first === undefined) { first = rest.find((i) => free(i, 1)); flip = first !== undefined; }
+    if (first === undefined) first = rest[0];             // a cycle: begin anywhere
+    used.add(first);
+    const ids = [walls[first].id];
+    const out: Pt[] = (flip ? [...walls[first].points].reverse() : walls[first].points).map((p) => [p[0], p[1]] as Pt);
+    let tail: [number, 0 | 1] = [first, flip ? 0 : 1];
+    for (;;) {
+      const q = partner.get(walls[tail[0]].id + ":" + tail[1]);
+      if (!q || used.has(q[0])) break;
+      used.add(q[0]); ids.push(walls[q[0]].id);
+      const w = walls[q[0]], seg = q[1] === 0 ? w.points : [...w.points].reverse();
+      for (let i = 1; i < seg.length; i++) out.push([seg[i][0], seg[i][1]]);
+      tail = [q[0], q[1] === 0 ? 1 : 0];
+    }
+    if (ids.length === 1) { pieces.push(single(walls[first])); continue; }
+    const mine = new Set(ids);
+    pieces.push({ points: out, closed: out.length > 2 && key(out[0]) === key(out[out.length - 1]), walls: walls.filter((w) => mine.has(w.id)).map((w) => w.id) });
   }
-  const used = new Set<number>([first]);
-  const out: Pt[] = (flip ? [...walls[first].points].reverse() : walls[first].points).map((p) => [p[0], p[1]] as Pt);
-  for (;;) {
-    const tail = key(out[out.length - 1]);
-    const next = (ends.get(tail) ?? []).find((i) => !used.has(i));
-    if (next === undefined) break;
-    used.add(next);
-    const w = walls[next];
-    const seg = key(w.points[0]) === tail ? w.points : [...w.points].reverse();
-    for (let i = 1; i < seg.length; i++) out.push([seg[i][0], seg[i][1]]);
-  }
-  // anything unreached (should not happen for a chain) is appended as-is rather than lost
-  if (used.size < walls.length) throw new Error("wire walls do not form one continuous chain");
-  const closed = out.length > 2 && key(out[0]) === key(out[out.length - 1]);
-  return { points: out, closed, walls: ids };
+  return pieces;
 }
 
-/** Art wires as continuous polylines (V2 art-window mm), one per chainWires entry. */
+function endRef(ref: string, index: Map<string, number>): [number, 0 | 1] | null {
+  const c = ref.lastIndexOf(":"), i = index.get(ref.slice(0, c)), e = ref.slice(c + 1);
+  return i === undefined || (e !== "0" && e !== "1") ? null : [i, e === "0" ? 0 : 1];
+}
+
+/** One wall on its own: closed if it is marked closed or comes back to its start. */
+function single(w: Wall): ScadWire {
+  const pts = w.points.map((p) => [p[0], p[1]] as Pt);
+  const closed = w.closed || key(pts[0]) === key(pts[pts.length - 1]);
+  if (closed && key(pts[0]) !== key(pts[pts.length - 1])) pts.push([pts[0][0], pts[0][1]]);
+  return { points: pts, closed: closed && pts.length > 2, walls: [w.id] };
+}
+
+/** Art wires as continuous polylines (V2 art-window mm): one per chainWires entry, unless a chain had
+ *  to be split. A chain that cannot be laid out at all is left out; kitWires reports it. */
 export function scadWires(design: Design, s: EditState): ScadWire[] {
   const byId = new Map(design.walls.map((w) => [w.id, w]));
-  return chainWires(design, s).map((c) => stitch(c.walls.map((id) => byId.get(id)!)));
+  return chainWires(design, s).flatMap((c) => {
+    try { return stitch(c.walls.map((id) => byId.get(id)!), c.links); } catch { return []; }
+  });
 }
 
 /** Drop interior points closer than `min` to the last kept one (V1 enforce_spacing). */

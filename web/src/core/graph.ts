@@ -170,17 +170,17 @@ export function groupInfo(design: Design, groups: Map<number, number>, s: EditSt
   return out;
 }
 
-export interface Wire { walls: string[]; length_mm: number }
+/** `links`: the ends chainWires joined, as pairs of end names "<wall id>:0" (the wall's first point) or
+ *  "<wall id>:1" (its last point). Each end has at most one partner, so following the links through a
+ *  wire's walls gives one simple path or one cycle. stitch() follows them. */
+export interface Wire { walls: string[]; length_mm: number; links: [string, string][] }
 
-/** Chain wire walls into wires. At a junction the two straightest wire ends continue
- *  as one wire (a wire runs through a T; the stem butts against it); an end with no
- *  partner within 60 degrees of straight stops there. */
-export function chainWires(design: Design, s: EditState): Wire[] {
-  const walls = design.walls.filter((w) => isWire(w, s));
-  const rep = new Map<string, string>(walls.map((w) => [w.id, w.id]));
-  const find = (i: string): string => { while (rep.get(i)! !== i) i = rep.get(i)!; return i; };
-  type End = { wall: string; dir: Pt };
-  const ends = new Map<string, End[]>();
+/** Which wall ends continue into which at junctions. At a junction the two straightest ends continue
+ *  as one wire (a wire runs through a T; the stem butts against it); an end with no partner within
+ *  60 degrees of straight stops there. Closed and free walls take part in no junction. */
+export function pairEnds(walls: Wall[]): [string, string][] {
+  type End = { ref: string; dir: Pt };
+  const ends = new Map<string, End[]>(), out: [string, string][] = [];
   const heading = (pts: Pt[], from: number, step: number): Pt => {
     const p0 = pts[from];
     let i = from + step;
@@ -191,9 +191,9 @@ export function chainWires(design: Design, s: EditState): Wire[] {
   for (const w of walls) {
     if (w.closed || w.free || w.points.length < 2) continue;
     const n = w.points.length - 1;
-    for (const [at, step] of [[0, 1], [n, -1]] as const) {
+    for (const [at, step, end] of [[0, 1, 0], [n, -1, 1]] as const) {
       const k = w.points[at][0].toFixed(3) + "," + w.points[at][1].toFixed(3);
-      ends.set(k, [...(ends.get(k) ?? []), { wall: w.id, dir: heading(w.points, at, step) }]);
+      ends.set(k, [...(ends.get(k) ?? []), { ref: w.id + ":" + end, dir: heading(w.points, at, step) }]);
     }
   }
   for (const list of ends.values()) {
@@ -207,16 +207,31 @@ export function chainWires(design: Design, s: EditState): Wire[] {
       if (taken.has(i) || taken.has(j)) continue;
       if (list.length > 2 && dot > -0.5) break;
       taken.add(i); taken.add(j);
-      if (find(list[i].wall) !== find(list[j].wall)) rep.set(find(list[j].wall), find(list[i].wall));
+      out.push([list[i].ref, list[j].ref]);
     }
+  }
+  return out;
+}
+
+/** Chain wire walls into wires along the joins of pairEnds. */
+export function chainWires(design: Design, s: EditState): Wire[] {
+  const walls = design.walls.filter((w) => isWire(w, s));
+  const rep = new Map<string, string>(walls.map((w) => [w.id, w.id]));
+  const find = (i: string): string => { while (rep.get(i)! !== i) i = rep.get(i)!; return i; };
+  const wallOf = (ref: string) => ref.slice(0, ref.lastIndexOf(":"));
+  const links = pairEnds(walls);
+  for (const [a, b] of links) {
+    const ra = find(wallOf(a)), rb = find(wallOf(b));
+    if (ra !== rb) rep.set(rb, ra);
   }
   const out = new Map<string, Wire>();
   for (const w of walls) {
     const r = find(w.id);
-    const wire = out.get(r) ?? { walls: [], length_mm: 0 };
+    const wire = out.get(r) ?? { walls: [], length_mm: 0, links: [] };
     wire.walls.push(w.id); wire.length_mm += w.length_mm;
     out.set(r, wire);
   }
+  for (const l of links) out.get(find(wallOf(l[0])))!.links.push(l);
   return [...out.values()];
 }
 
