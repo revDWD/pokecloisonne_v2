@@ -75,7 +75,12 @@ large-cell check fires on all of them; for this style that is intended.
    - The subject can vanish into its field (Nouveau halo).
    - The Nouveau purple contour can read as a drop shadow.
 
-## What to do next (proposed, not decided)
+## Owner's verdict (2026-12-08)
+
+The styles are the right direction (DCT14). The owner will build Minimalist M3 and Japanese-inspired
+J3a first (DCT15). Further DCT work happens in the `Davids-Cloisonne-Tool` repository.
+
+## What to do next (proposed before the verdict)
 
 1. **Subject outline quality.**
    - Smooth tips without losing them.

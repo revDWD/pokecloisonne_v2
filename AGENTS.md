@@ -129,5 +129,8 @@ message whether the change was software-checked only.
   style, plus reliability runs on a painted heron and a fox. Images and the scratch programmes are
   kept outside the repo. The three styles are clearly different, as an independent reviewer
   confirmed. The weak link is the shared subject outline: ragged tips, wandering interior lines, and
-  a broken fox. Waiting on the owner's verdict on artistic direction.
+  a broken fox.
+- 2026-12-08, owner's verdict (`docs/DECISIONS.md` DCT14, DCT15): direction approved; the owner will
+  build Minimalist M3 and Japanese-inspired J3a. DCT work continues in `revDWD/Davids-Cloisonne-Tool`;
+  nothing in this repository changes for it.
 - Waiting on the owner: `docs/DECISIONS.md` Q-list. Wanted from the owner: sample SVG files; agreement to copy V1's `cad/` here.

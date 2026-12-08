@@ -76,6 +76,13 @@ validated card product.
 | DCT12 | **First demonstration:** one canonical source image (heron, stork, crane, fox, woodland or marsh) that reliably becomes a Minimalist, a Japanese-inspired and an Art Nouveau interpretation, meaningfully different from each other | Next step: a gallery from one source image, judged on composition and manufacturability |
 | DCT13 | Fill stays data-driven and medium-agnostic. The owner's current workflow: **gold wire and coloured sand / modern fills**; no kiln yet. Nothing may lock out enamel later | |
 
+### Owner's verdict on the style gallery (2026-12-08)
+
+| # | Decision | Notes |
+|---|---|---|
+| DCT14 | The three styles are **the right direction**. The artistic milestone (DCT10, DCT12) is met | `DCT_GALLERY.md` |
+| DCT15 | The owner will **build two plates first**: Minimalist M3 (silhouette on a low horizon with a water band, the "two horizon wires" plate) and Japanese-inspired J3a (off-centre heron, red sun, reeds, flowing water). Work now moves to the `Davids-Cloisonne-Tool` repository: clean the subject outline, then full-size build packages for these two plates | Choice of J3a over J4a (also with a red sun) is read from "the japanese one with the red sun"; J3a was the one shown in the gallery's top row |
+
 ## Waiting for the owner
 
 | # | Question | Why it matters | Default if unanswered |
