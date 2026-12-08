@@ -133,4 +133,5 @@ message whether the change was software-checked only.
 - 2026-12-08, owner's verdict (`docs/DECISIONS.md` DCT14, DCT15): direction approved; the owner will
   build Minimalist M3 and Japanese-inspired J3a. DCT work continues in `revDWD/Davids-Cloisonne-Tool`;
   nothing in this repository changes for it.
+- 2026-12-08, golden kit test (`web/src/core/kitfiles.test.ts`, DCT phase 0): `kitFiles()` assembles the zip contents purely; a snapshot of every file's path and SHA-256 fails if any kit byte changes (the preview PNG is a fixed stand-in; STL not covered). Known crash reproduced in a skipped test: crossing strokes make `stitch()` throw.
 - Waiting on the owner: `docs/DECISIONS.md` Q-list. Wanted from the owner: sample SVG files; agreement to copy V1's `cad/` here.

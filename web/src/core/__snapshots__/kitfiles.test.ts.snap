@@ -1,0 +1,35 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`golden kit > every file of the kit keeps its path and its bytes > paths 1`] = `
+[
+  "README.txt",
+  "manufacturing/assembly_guide.md",
+  "manufacturing/build_sheet.html",
+  "manufacturing/cut_list.txt",
+  "manufacturing/golden.pokecloisonne.json",
+  "manufacturing/metadata.json",
+  "manufacturing/pattern_data.scad",
+  "manufacturing/print_guide.md",
+  "manufacturing/report.txt",
+  "previews/master_pattern.svg",
+  "previews/preview.png",
+  "previews/template_print.svg",
+]
+`;
+
+exports[`golden kit > every file of the kit keeps its path and its bytes > sha256 1`] = `
+{
+  "README.txt": "2f26524cf6a66be1c785c3995457b4285d936c61244693cd51e28f3167959c10",
+  "manufacturing/assembly_guide.md": "3fd6c5327095ef970f4ee771f241207120e5406f4a7796a5ca3148835facf231",
+  "manufacturing/build_sheet.html": "c458b6d7fa80754d18b034cccb4457b2b7f662a0d8c4f431ae20999549bf2955",
+  "manufacturing/cut_list.txt": "3a2018d82ac71dba10a587e9c0557ea21cb493ee98a238c56d7c020908564353",
+  "manufacturing/golden.pokecloisonne.json": "ae1c21eac927892b0662c7e19dd9757222c84f314479373cc7698a9b1ab79959",
+  "manufacturing/metadata.json": "c832a82b742eb0f7ac1bc7817cc5c861e43831d673acebdcd1164fb61af3630f",
+  "manufacturing/pattern_data.scad": "e5587e7430e43c5acd6b6506e9ca1e894436a2164f6607bf75fb293db411edb4",
+  "manufacturing/print_guide.md": "c4ae749232e33cde1e3d7e9aa5edc1559c2f3f2380c0d5b1f8285445563e7eaf",
+  "manufacturing/report.txt": "09a57cd310db107e94e58a6f92b07260e955b29dd41db5374c9a2cf592fbd122",
+  "previews/master_pattern.svg": "344cfe21a0ba199a324423ea2c9fffd67b9ce389e25752eb4f08eed64948b8d9",
+  "previews/preview.png": "cdf3cefe7ec6253d1cb4828ab654da6beb8a4727daac0c49dbf26bedf5887f79",
+  "previews/template_print.svg": "2e3e8acadc07c2903d53d0410030e8a688578dc0f3c7adde67fcefb5ab4ac5eb",
+}
+`;

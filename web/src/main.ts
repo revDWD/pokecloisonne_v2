@@ -1,13 +1,11 @@
 import { CARD, cardSvg } from "./core/card";
 import { boxAspect, defaultBox, dragBox, moveBox, placement, type Box } from "./core/crop";
-import { buildSheet } from "./core/sheet";
-import { annotations, cutList, kitReadme, kitWires, reportText } from "./core/kit";
+import { kitFiles } from "./core/kitfiles";
 // core/gate.ts (toolingGate: groove-spacing checks for the old wire jig) is deliberately not used by the UI any more:
 // there is no wire jig for the artwork. The module and its tests stay in the repository, unused here.
-import { assemblyGuide, printGuide } from "./core/guide";
 import { patternData, patternDataScad } from "./core/scad";
 import { buildFixtures, KIT_PREBUILT, PATTERN_PARTS } from "./cad";
-import { strToU8, zipSync } from "fflate";
+import { zipSync } from "fflate";
 import { cellAt, cellGroups, groupInfo, History, isWire, levelStops, midpoint, styledOf, wallAt, type Design, type EditState, type Op, type Pt } from "./core/graph";
 import { review, type Review } from "./core/review";
 import { derive, deserialize, serialize, type Project } from "./core/session";
@@ -480,7 +478,7 @@ $("kit").addEventListener("click", async () => {
   const btn = $<HTMLButtonElement>("kit"), note = $("kitnote"), noteText = note.textContent;
   btn.disabled = true;
   try {
-    const { design, state } = derive(project.ink, history.ops), rv = review(design, state), wires = kitWires(design, state);
+    const { design, state } = derive(project.ink, history.ops), rv = review(design, state);
     const name = fileName(project), date = new Date().toISOString().slice(0, 10);
     const fills = (() => { const v = view; view = "pattern"; render(); const url = $<HTMLCanvasElement>("fill").toDataURL(); view = v; render(); return url; })();
     const pd = patternData(design, state, name);
@@ -508,22 +506,7 @@ $("kit").addEventListener("click", async () => {
       });
       for (const p of PATTERN_PARTS) { if (built[p.file]) stl[`stl/${p.file}`] = built[p.file]; fixtures.push({ file: p.file, what: p.what, prebuilt: false, included: !!built[p.file] }); }
     }
-    const guideIn = { name, date, wires, review: rv, fixtures, pins: pd.pins.length };
-    const files: Record<string, Uint8Array> = {
-      "README.txt": strToU8(kitReadme(name, date, fixtures.filter((f) => f.included).map((f) => f.file), stlNote)),
-      "previews/master_pattern.svg": strToU8(cardSvg(design, state, undefined, annotations(wires, false))),
-      "previews/template_print.svg": strToU8(cardSvg(design, state, undefined, annotations(wires, true))),
-      "previews/preview.png": await svgToPng(cardSvg(design, state, fills), CARD.w + 4, CARD.h + 4, 20),
-      "manufacturing/build_sheet.html": strToU8(buildSheet(name, date, wires, design, state)),
-      "manufacturing/cut_list.txt": strToU8(cutList(name, wires)),
-      "manufacturing/report.txt": strToU8(reportText(name, rv, wires, [...ingestWarnings.map((w) => w.message), ...(stlNote ? [stlNote] : [])])),
-      "manufacturing/assembly_guide.md": strToU8(assemblyGuide(guideIn)),
-      "manufacturing/print_guide.md": strToU8(printGuide(guideIn)),
-      "manufacturing/pattern_data.scad": strToU8(patternDataScad(design, state, name)),
-      ...stl,
-      [`manufacturing/${name}.pokecloisonne.json`]: strToU8(serialize(project)),
-      "manufacturing/metadata.json": strToU8(JSON.stringify({ name, date, generator: "PokeCloisonne web 0.4", stage: Object.keys(stl).length ? "pattern and fixtures" : "pattern only", fixtures: fixtures.filter((f) => f.included).map((f) => f.file), pins: pd.pins.length, card_mm: [CARD.w, CARD.h], window_mm: [CARD.window.w, CARD.window.h], wire_mm: CARD.wire, wires: rv.wires, wire_length_mm: Math.round(rv.wire_mm), cells: rv.cells, bench_validated: false }, null, 2)),
-    };
+    const files = kitFiles({ name, date, design, state, project, ingestWarnings: ingestWarnings.map((w) => w.message), pins: pd.pins.length, fixtures, stl, stlNote, previewPng: await svgToPng(cardSvg(design, state, fills), CARD.w + 4, CARD.h + 4, 20) });
     const zip = zipSync(files, { level: 6 });
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([zip], { type: "application/zip" })), download: `${name}_Manufacturing_Kit.zip` });
     document.body.append(a); a.click(); a.remove();
