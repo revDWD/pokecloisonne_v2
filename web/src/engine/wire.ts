@@ -427,7 +427,9 @@ export function styleWire(base: Pt[], raw: Pt[], closed: boolean, st: WireStyle,
   let P = resample(base, STEP);
   const N = P.length - 1, L = cumLen(P)[N];
   if (L < 1) return null;
-  const limit = st.limit_mm;
+  // A short wire may move only a little: in a cluster of tiny cells a full-strength move is a
+  // large part of each cell, and the cluster crumples. Full freedom from about 6 mm.
+  const limit = Math.min(st.limit_mm, Math.max(0.1, L / 8)), tolMax = Math.min(st.tol_mm, Math.max(0.05, L / 16));
 
   // corners, on the smoothed line
   const xs = new Float64Array(closed ? N : N + 1), ys = new Float64Array(xs.length);
@@ -451,6 +453,15 @@ export function styleWire(base: Pt[], raw: Pt[], closed: boolean, st: WireStyle,
     if (ok(cand)) { cand[cand.length - 1] = [cand[0][0], cand[0][1]]; return cand; }
     if (L < SMALL_RING) return null;
   }
+  if (closed && !corners.length) {
+    // a drawn circle or oval of any size is drawn true, if the true one lies within the fitting
+    // tolerance of it (a moon came out lopsided from a chain of arcs)
+    const ell = idealEllipse(P);
+    if (within(ell, P, tolMax) && within(P, ell, tolMax) && !selfCrosses(ell, true) && within(ell, raw, limit) && within(raw, ell, limit)) {
+      ell[ell.length - 1] = [ell[0][0], ell[0][1]];
+      return ell;
+    }
+  }
 
   // pieces between fixed points
   if (closed && corners.length) {          // start the ring at a corner
@@ -460,7 +471,7 @@ export function styleWire(base: Pt[], raw: Pt[], closed: boolean, st: WireStyle,
   }
   const fixed = closed ? (corners.length ? [...corners, N] : [0, N]) : [0, ...corners, N];
   const wTan = Math.max(1, Math.round(0.8 / STEP)), wFree = Math.round(1.5 / STEP);
-  for (const tol of [st.tol_mm, st.tol_mm / 2, st.tol_mm / 4]) {
+  for (const tol of [tolMax, tolMax / 2, tolMax / 4]) {
     const segs: Seg[] = [];
     for (let k = 0; k + 1 < fixed.length; k++) {
       const a = fixed[k], b = fixed[k + 1], piece = P.slice(a, b + 1), n = piece.length - 1;

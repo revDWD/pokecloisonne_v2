@@ -195,3 +195,18 @@ describe("unevenness", () => {
     expect(unevenness(bent, false)).toBeCloseTo(1 / 3, 1);     // one jump, from 0 to 1/3 mm^-1
   });
 });
+
+describe("styleWire: true circles and short wires", () => {
+  it("draws a large drawn circle as a true circle", () => {
+    // a 5 mm radius circle traced with a slight wobble (well inside the fitting tolerance)
+    const ring: Pt[] = Array.from({ length: 315 }, (_, i) => { const a = (i / 314) * 2 * Math.PI, r = 5 + 0.04 * Math.sin(7 * a); return [20 + r * Math.cos(a), 20 + r * Math.sin(a)] as Pt; });
+    const out = styleWire(ring, ring, true, wireStyle(1))!;
+    const radii = out.map(([x, y]) => Math.hypot(x - 20, y - 20));
+    expect(Math.max(...radii) - Math.min(...radii)).toBeLessThan(0.02);
+  });
+  it("moves a short wire only a little, whatever the strength", () => {
+    const short: Pt[] = Array.from({ length: 21 }, (_, i): Pt => [i * 0.1, 0.15 * Math.sin(i * 0.3)]);
+    const out = styleWire(short, short, false, wireStyle(1));
+    if (out) expect(deviation(out, short)).toBeLessThanOrEqual(2 / 8 + 1e-9);   // limit L/8 for a 2 mm wire
+  });
+});
