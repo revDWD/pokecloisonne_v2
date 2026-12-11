@@ -107,13 +107,15 @@ export function interpretOutline(ink: Ink, opts: { simplify_mm?: number; strengt
   // the walls exactly as they are unstyled: what decides the free lines, and where a styled
   // wall that crosses something goes back to
   const base = walls.map((wl) => wl.points);
-  // Wire styling: arcs, folds, one tangent through a junction, ideal small shapes
-  // (small closed shapes keep the light smoothing: heavy smoothing would shrink an eye).
+  // Wire styling: arcs, folds, one tangent through a junction, ideal small shapes. A wire
+  // the styling cannot fit within its limits stays exactly as it is unstyled.
   if (st) {
-    const pres = rough.map((a) => smoothPath(a.pts.map(([x, y]): Pt => [x * mm, y * mm]), a.island, a.island && length(a.pts) * mm < 20 ? undefined : pre));
+    // heavier smoothing first, except for small closed shapes (it would shrink an eye) and short
+    // wires (it would crumple a cluster of tiny cells)
+    const pres = rough.map((a, i) => (a.island ? length(a.pts) * mm < 20 : walls[i].length_mm < 6) ? base[i] : smoothPath(a.pts.map(([x, y]): Pt => [x * mm, y * mm]), a.island, pre));
     const ends = junctionTangents(pres.map((pts, i) => ({ pts, closed: walls[i].closed })), [w * mm, h * mm], st);
     walls.forEach((wl, i) => {
-      const s = styleWire(pres[i], rough[i].pts.map(([x, y]): Pt => [x * mm, y * mm]), wl.closed, st, ends[i]) ?? pres[i];
+      const s = styleWire(pres[i], rough[i].pts.map(([x, y]): Pt => [x * mm, y * mm]), wl.closed, st, ends[i]) ?? base[i];
       wl.points = s; wl.length_mm = length(s);
     });
   }

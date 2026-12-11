@@ -74,6 +74,13 @@ describe("decisive", () => {
     const e = segAt(b, b.len);
     return [a, b, { x: e[0], y: e[1], th: Math.PI / 2, k: 0, len: 5 }];
   };
+  it("leaves a rounded end (a petal tip, a scale top) round: it turns too far to be a fold", () => {
+    const a: Seg = { x: 0, y: 0, th: 0, k: 0, len: 5 };
+    const b: Seg = { x: 5, y: 0, th: 0, k: 1 / 0.4, len: Math.PI * 0.4 };   // a half turn of radius 0.4 mm
+    const e = segAt(b, b.len);
+    const out = decisive([a, b, { x: e[0], y: e[1], th: Math.PI, k: 0, len: 5 }], 1.4, 1.3, 0.4);
+    expect(out.some((s) => s.k !== 0)).toBe(true);
+  });
   it("turns a tight, rounded corner into a fold at the corner", () => {
     const out = decisive(legsWithRound(0.4), 1.4, 1.3, 0.4);
     expect(out.every((s) => s.k === 0)).toBe(true);

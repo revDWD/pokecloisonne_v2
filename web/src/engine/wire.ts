@@ -43,6 +43,7 @@ export function wireStyle(strength: number): WireStyle {
 const STEP = 0.1;                       // resample spacing (mm)
 const CORNER_DEG = 55;                  // as smoothPath: a turn over +-1 mm above this is a corner
 const FOLD_TURN = (30 * Math.PI) / 180; // a run of tight arcs turning at least this is a fold
+const FOLD_MAX = (100 * Math.PI) / 180; // ...and at most this: a tighter turn is a rounded end (a petal, a lobe) and stays round
 const MAX_HALF = (84 * Math.PI) / 180;  // one arc turns at most 168 degrees
 const STRAIGHT_RAD = (1.2 * Math.PI) / 180; // an arc this close to its chord is drawn straight
 const SMALL_RING = 8;                   // mm round: below this, corners cannot be told from roundness
@@ -269,7 +270,7 @@ function straighten(segs: Seg[]): Seg[] {
   });
 }
 
-/** Fold or curve, nothing in between: a run of same-direction arcs that turns at least 30
+/** Fold or curve, nothing in between: a run of same-direction arcs that turns 30 to 100
  *  degrees within foldLen, and is much tighter than the line on either side, becomes two
  *  straight legs meeting where the run's end tangents cross, if that point stays close to
  *  the curve. */
@@ -286,7 +287,7 @@ export function decisive(segs: Seg[], foldLen: number, minR: number, maxShift: n
     const at = Math.abs(turn), runR = len / Math.max(at, 1e-9);
     const straighter = (n: Seg | undefined) => !n || n.k === 0 || 1 / Math.abs(n.k) >= 3 * runR;
     const tight = at >= FOLD_TURN && len <= foldLen && runR < minR && straighter(segs[i - 1]) && straighter(segs[j]);
-    if (tight && at < (150 * Math.PI) / 180) {
+    if (tight && at <= FOLD_MAX) {
       const e = segAt(segs[j - 1], segs[j - 1].len), th1 = s.th + turn;
       // the two legs: from the start along th0, from the end back along th1
       const c0 = Math.cos(s.th), s0 = Math.sin(s.th), c1 = Math.cos(th1), s1 = Math.sin(th1);
