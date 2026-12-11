@@ -443,8 +443,11 @@ export function styleWire(base: Pt[], raw: Pt[], closed: boolean, st: WireStyle,
     const ok = (c: Pt[] | null): c is Pt[] => !!c && c.length > 3 && !selfCrosses(c, true) && within(c, raw, limit) && within(raw, c, limit);
     const ell = idealEllipse(P), size = Math.sqrt(Math.abs(areaCentroid(P).a) / Math.PI), shape = Math.max(0.1, 0.15 * size);
     let cand: Pt[] | null = within(ell, P, shape) && within(P, ell, shape) ? ell : null;
-    if (!cand && L >= SMALL_RING)
-      cand = corners.length === 1 ? idealTeardrop(P, corners[0]) : corners.length === 2 ? idealLens(P, corners[0], corners[1]) : null;
+    if (L >= SMALL_RING && corners.length && corners.length <= 2) {
+      // a shape with one or two points keeps them, if the pointed ideal fits it at least as well
+      const pointed = corners.length === 1 ? idealTeardrop(P, corners[0]) : idealLens(P, corners[0], corners[1]);
+      if (pointed && (!cand || deviation(pointed, P) <= deviation(ell, P))) cand = pointed;
+    }
     if (ok(cand)) { cand[cand.length - 1] = [cand[0][0], cand[0][1]]; return cand; }
     if (L < SMALL_RING) return null;
   }
