@@ -35,7 +35,7 @@ Read this first, then the documents it points to. Update section 5 whenever the 
 
 | Code | Where |
 |---|---|
-| Outline engine (TypeScript, no DOM) | `web/src/engine/`: `ingest.ts` (picture -> ink, quality gate), `outline.ts` (ink -> design graph), `arcs.ts`, `raster.ts`, `gaps.ts` |
+| Outline engine (TypeScript, no DOM) | `web/src/engine/`: `ingest.ts` (picture -> ink, quality gate), `outline.ts` (ink -> design graph), `smooth.ts` (bend-aware smoothing), `wire.ts` (wire styling pass), `wirestats.ts` (wire quality measures), `arcs.ts`, `raster.ts`, `gaps.ts` |
 | Review, card geometry, crop geometry, kit contents, project file | `web/src/core/review.ts`, `card.ts`, `crop.ts`, `kit.ts`, `session.ts` |
 | Python reference and colour experiment (not used by the web app) | `engine/pcengine/`: `outline.py` (the primary route), `interpret.py` (entry point and the colour experiment), `hierarchy.py` (merge tree), `arcs.py` (shared boundaries), `layout.py` (card layouts), `graph.py` (reading a design), `api.py` (HTTP), `cli.py` |
 | Editor model (TypeScript, no DOM) | `web/src/core/graph.ts` |
@@ -134,4 +134,12 @@ message whether the change was software-checked only.
   build Minimalist M3 and Japanese-inspired J3a. DCT work continues in `revDWD/Davids-Cloisonne-Tool`;
   nothing in this repository changes for it.
 - 2026-12-08, golden kit test (`web/src/core/kitfiles.test.ts`, DCT phase 0): `kitFiles()` assembles the zip contents purely; a snapshot of every file's path and SHA-256 fails if any kit byte changes (the preview PNG is a fixed stand-in; STL not covered). Known crash reproduced in a skipped test: crossing strokes make `stitch()` throw.
+- 2026-12-11, wire styling round (`docs/research/wire_style.md`, `docs/INTERPRETATION.md` A2c, D32, D33):
+  - `web/src/engine/wire.ts` redraws wires as arcs, lines and folds, with one tangent through
+    junctions, ideal small shapes and a hard limit against the drawn line.
+  - The styling checkbox is now a strength slider stored in `set_style`. Strength 0 is
+    unchanged.
+  - Measured on original stand-in outlines; a blind review preferred the styled versions.
+  - Waiting on the owner's judgement on real outlines.
+  - Python copy not updated.
 - Waiting on the owner: `docs/DECISIONS.md` Q-list. Wanted from the owner: sample SVG files; agreement to copy V1's `cad/` here.

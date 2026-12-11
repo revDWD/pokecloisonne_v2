@@ -17,7 +17,8 @@ What is stored is the **project file** (`pokecloisonne-project/0.3`):
     { "op": "reset_wall", "at": [12.4, 8.1] },
     { "op": "add_stroke", "points": [[3.0, 4.0], [5.5, 4.2]] },   // painted into the ink; closes gaps, splits cells
     { "op": "merge", "a": [10, 10], "b": [14, 10] },             // every wire between the two cells goes
-    { "op": "set_color", "at": [10, 10], "color": "#d9482b" } ] }
+    { "op": "set_color", "at": [10, 10], "color": "#d9482b" },
+    { "op": "set_style", "on": true, "strength": 0.6 } ] }               // wire styling, 0 (off) .. 1; on:true alone means 0.6
 ```
 
 An op whose place no longer matches anything is skipped and counted (`unresolved`).

@@ -44,6 +44,85 @@ Same three outlines, same crops, default detail, before and after: 41 to 38 wire
 warnings went from several per drawing to none. Known cost: a small mouth line can start
 hidden and needs one tap to bring back.
 
+## A2c. Wire styling: wirework, not tracing (2026-12-11)
+
+**The aim.** A pattern should look as if an experienced maker chose every wire, not like a
+smoothed tracing. The study is `docs/research/wire_style.md`. It ends in twelve measurable
+principles, each marked built, measured or not built.
+
+**Where it lives.** `web/src/engine/wire.ts`, called from `interpretOutline` when the style
+strength is above 0. Strength is the op `set_style` with `strength` 0 to 1. The editor shows
+it as the slider "Wire style: as drawn ... Wirework".
+
+**What it does, per wall and free line:**
+1. **Pre-smoothing.** The pass's own low-pass runs first, with a stronger sigma and minimum
+   radius as strength rises. Small closed shapes, under 20 mm round, keep the light
+   smoothing.
+2. **Corners.** Corners are found as before: a turn over 55 degrees within 1 mm.
+3. **Arc fitting.** Each stretch between corners is fitted greedily with constant-radius
+   arcs, tangent-continuous. Each step takes the longest single arc that stays within the
+   tolerance and leaves with roughly the line's tangent. If a two-arc biarc reaches much
+   further, it takes that instead. Near-straight arcs become straight lines.
+   - Tolerance: 0.08 to 0.30 mm against the smoothed line.
+   - Tangent tolerance: 6 to 16 degrees.
+4. **Fold or curve.** A run of arcs that turns 30 degrees or more within 0.6 to 1.4 mm,
+   tighter than the minimum radius and much tighter than the line either side of it,
+   becomes a sharp fold where its end tangents cross. A round hump stays round.
+5. **Junctions.**
+   - At each junction, the two ends that come closest to running straight through it
+     (within 35 degrees) get one shared tangent.
+   - Every other end, and an end on the window frame, is turned toward square by at most
+     6 to 25 degrees.
+   - An end within 40 degrees of the through line is a tangent Y and is left alone.
+   - Junction positions never move.
+6. **Small closed shapes.** A shape under 8 to 22 mm round becomes the ellipse with the same
+   area, centroid and spread, if it is within 15 % of its size of one. A shape with one or
+   two points becomes a teardrop or a lens if that fits at least as well. A small shape
+   under 8 mm that is not elliptical, such as a triangle, is left as it is.
+7. **Free ends.** A free end is fitted first, so it finishes on one long arc. A butting end
+   meets its wall near square, on the wall where it now lies.
+8. **Checks.** Every result is checked against the drawn (traced) line in both directions,
+   within a hard limit of 0.35 to 0.8 mm by strength, and for self-crossing.
+   - If a check fails, the fit is retried at half and a quarter of the tolerance, then
+     the wire keeps its smoothed form.
+   - Walls that cross fall back to plain smoothing, then to the traced line.
+   - A styled free line that crosses anything goes back to its plain form.
+9. **What styling never changes.** Whether a free line exists, and whether it shows at the
+   default detail, is decided on today's plain smoothing. Styling never changes which
+   lines exist, their levels, or the cells.
+10. **Colour preview.** The preview (`label_map`) is redrawn from the walls as they now lie,
+    with `relabel` in `outline.ts`. At strength 0 nothing changes: the output is
+    byte-identical and the golden kit test passes.
+
+**Measured in software,** on four original stand-in outlines (owl, koi, flower, dragon). The
+owner's sample outlines were not available in that session. Same crop, default detail,
+strengths 0 / 0.3 / 1.0. The table gives curvature sign changes per drawing (all wires) and
+the mean kink through junctions:
+
+| Drawing | Sign changes | Kink through junctions (deg) | Max distance from drawn line at 1.0 |
+|---|---|---|---|
+| Owl | 29 / 13 / 14 | 30 / 15 / 5 | 0.44 mm |
+| Koi | 37 / 12 / 8 | 15 / 11 / 11 | 0.48 mm |
+| Flower | 4 / 3 / 3 | 15 / 11 / 12 | 0.44 mm |
+| Dragon | 6 / 8 / 8 | 11 / 7 / 7 | 0.45 mm |
+
+On every drawing and at every strength: cells and walls unchanged, no crossings, and wire
+count and total length within 3 %.
+
+**Blind review.** A blind A/B/C review by a sub-agent that had not seen the work ranked
+today's output last on all four drawings, with a large gap. Stylised (1.0) ranked first on
+three and faithful (0.3) first on the koi. The gap between faithful and stylised was small
+to moderate.
+
+**What still looks un-wirelike:**
+- Small curls at line ends are fitted by short arcs and can look squarish.
+- A tight round hump, such as a scale top, can still come out pointed at 1.0.
+- Sign changes did not fall on the dragon, whose lines were already clean.
+- Even spacing of near-parallel wires (principle 10) is not built.
+- Clothoids (curvature that changes along a curve, as in a whiplash or a decaying
+  spiral) are not built: arcs only.
+- Python copy not updated.
+
 ## A3. What still goes wrong, and what it needs
 
 - **Gaps in a line** join two areas. Needs a "close gap" edit and a suggestion where two

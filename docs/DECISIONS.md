@@ -45,6 +45,8 @@ Dated 2026-12-01 unless noted. "Evidence" says what the decision rests on.
 | D29 | No pattern-specific formers or pin hardware for now (this shelves D22's loop former) | Measurements did not support reusable shapes; owner |
 | D30 | Sharp folds are a normal, easy operation and are never reported as a problem | Owner's bench experience |
 | D31 | Post sizes for curves appear on the build sheet as supporting information only | Owner |
+| D32 | The styling pass is a strength from 0 to 1, stored in the `set_style` op (`strength`). 0 is the default and is byte-identical to the plain smoothing. An old `on: true` means 0.6. Styling may change how a line is drawn, never which lines exist, their levels or the cells, and every wire stays within a hard limit of the drawn line | Agent, 2026-12-11, from the owner's brief for the wire styling round; the default strength waits on the owner |
+| D33 | Styled wires are built from constant-radius arcs, straight lines and sharp folds, joined tangentially, because that is what pliers and round jaws make. Clothoids are deferred | Agent, 2026-12-11; `research/wire_style.md` section 4 (evidence is general knowledge, not bench-tested) |
 
 D1 and D2 now describe the colour experiment only. D3, D4, D6, D7 (as content and rules to
 carry over), D9 and D10 stand.

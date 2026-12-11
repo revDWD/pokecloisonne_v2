@@ -56,12 +56,21 @@ Needed from the owner: two or three of the SVG files, including the worst one.
 
 ### C. Cloisonné styling pass
 
-Shipped as an experimental checkbox. It is stronger smoothing with corners up to a right angle
-rounded. Measured on two real outlines: sharp folds 58 to 21 and 21 to 13, cells unchanged, no
-crossings. Known defects: the colour preview does not follow the moved wires; small closed
-shapes are deliberately left alone. To become a real feature it needs: a strength control, the
-preview redrawn from the wires, tangent-continuous joins where one wire runs through a
-junction, and the owner's judgement on what "cloisonné-like" should look like on real pieces.
+**Built (2026-12-11).** The checkbox is now a strength slider, recorded as an op. It covers:
+arc and line fitting with a minimum radius, decisive folds, one tangent through junctions,
+butts turned toward square, ideal small closed shapes, deliberate free ends, a hard limit
+against the drawn line, and the colour preview redrawn from the moved wires. Details and
+numbers: `INTERPRETATION.md` A2c; the study behind it: `research/wire_style.md`.
+
+Waiting for the owner's judgement on real outlines:
+- the default strength;
+- folds against round humps;
+- T against tangent-Y junctions.
+
+Not built:
+- even gaps between near-parallel wires;
+- clothoid or spiral ends;
+- the Python copy.
 
 ### D. Cloisonné Studio (general pieces, no card)
 
