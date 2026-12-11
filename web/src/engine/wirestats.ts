@@ -54,6 +54,30 @@ export function signChanges(pts: Pt[], closed: boolean): number {
   return n;
 }
 
+/** How unevenly a wire bends: the total change in curvature along it (1/mm), measured over
+ *  1 mm either side and leaving out 1 mm round each corner. A fair curve changes its bend
+ *  gradually and scores low; a flat run that suddenly bends tight, or a wobble, scores high. */
+export function unevenness(pts: Pt[], closed: boolean): number {
+  if (pts.length < 3) return 0;
+  const { x, y, N } = resample(pts, closed);
+  const k = 10;
+  if (N < 2 * k + 2) return 0;
+  const skip = new Uint8Array(N);
+  for (const c of detectCorners(x, y, N, closed, STEP, 55).peaks)
+    for (let d = -k - 10; d <= k + 10; d++) { const q = closed ? (c + d + N) % N : c + d; if (q >= 0 && q < N) skip[q] = 1; }
+  let tv = 0, prev: number | null = null;
+  for (let i = 0; i < N; i++) {
+    let a = i - k, b = i + k;
+    if (closed) { a = (a + N) % N; b %= N; } else if (a < 0 || b >= N) continue;
+    if (skip[i]) { prev = null; continue; }
+    const ax = x[i] - x[a], ay = y[i] - y[a], bx = x[b] - x[i], by = y[b] - y[i];
+    const kap = Math.atan2(ax * by - ay * bx, ax * bx + ay * by) / (k * STEP);
+    if (prev !== null) tv += Math.abs(kap - prev);
+    prev = kap;
+  }
+  return tv;
+}
+
 /** Direction leaving a polyline end, over the first `span` mm. */
 function leave(p: Pt[], fromEnd: boolean, span: number): number {
   const q = fromEnd ? [...p].reverse() : p;

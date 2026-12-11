@@ -4,7 +4,7 @@ import {
   arcTo, biarc, decisive, deviation, endAngle, fitArcs, idealEllipse, idealLens, idealTeardrop, junctionTangents,
   resample, sampleSegs, segAt, selfCrosses, styleWire, wireStyle, type Seg,
 } from "./wire";
-import { signChanges, junctionStats } from "./wirestats";
+import { unevenness, signChanges, junctionStats } from "./wirestats";
 
 function rng(seed: number) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
 const near = (a: Pt, b: Pt, tol = 1e-6) => Math.hypot(a[0] - b[0], a[1] - b[1]) < tol;
@@ -182,5 +182,16 @@ describe("signChanges", () => {
     for (let i = 0; i <= 600; i++) { const x = i * 0.05; wave.push([x, 2 * Math.sin((x / 30) * 3 * Math.PI)]); }
     expect(signChanges(wave, false)).toBe(2);
     expect(signChanges(ring((t) => [5 * Math.cos(t), 5 * Math.sin(t)]), true)).toBe(0);
+  });
+});
+
+describe("unevenness", () => {
+  const arc = (r: number, a0: number, a1: number, n = 200): Pt[] =>
+    Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [r * Math.cos(a), r * Math.sin(a)] as Pt; });
+  it("is near zero for one fair arc and grows when a flat run bends suddenly", () => {
+    expect(unevenness(arc(20, 0, 1), false)).toBeLessThan(0.01);
+    // a straight run then a tight 60-degree bend of radius 3 mm, joined smoothly
+    const bent: Pt[] = [...Array.from({ length: 50 }, (_, i): Pt => [i * 0.2 - 10, -3]), ...arc(3, -Math.PI / 2, -Math.PI / 2 + Math.PI / 3)];
+    expect(unevenness(bent, false)).toBeCloseTo(1 / 3, 1);     // one jump, from 0 to 1/3 mm^-1
   });
 });
