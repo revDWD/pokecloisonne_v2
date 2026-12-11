@@ -56,8 +56,9 @@ it as the slider "Wire style: as drawn ... Wirework".
 
 **What it does, per wall and free line:**
 1. **Pre-smoothing.** The pass's own low-pass runs first, with a stronger sigma and minimum
-   radius as strength rises. Small closed shapes, under 20 mm round, keep the light
-   smoothing.
+   radius as strength rises. Small closed shapes, under 20 mm round, and wires under 6 mm
+   keep the light smoothing (heavier smoothing shrinks an eye and crumples a cluster of
+   tiny cells).
 2. **Corners.** Corners are found as before: a turn over 55 degrees within 1 mm.
 3. **Arc fitting.** Each stretch between corners is fitted greedily with constant-radius
    arcs, tangent-continuous. Each step takes the longest single arc that stays within the
@@ -65,9 +66,10 @@ it as the slider "Wire style: as drawn ... Wirework".
    further, it takes that instead. Near-straight arcs become straight lines.
    - Tolerance: 0.08 to 0.30 mm against the smoothed line.
    - Tangent tolerance: 6 to 16 degrees.
-4. **Fold or curve.** A run of arcs that turns 30 degrees or more within 0.6 to 1.4 mm,
+4. **Fold or curve.** A run of arcs that turns 30 to 100 degrees within 0.6 to 1.4 mm,
    tighter than the minimum radius and much tighter than the line either side of it,
-   becomes a sharp fold where its end tangents cross. A round hump stays round.
+   becomes a sharp fold where its end tangents cross. A round hump stays round, and so does
+   a tighter turn: a petal tip, a lobe or a scale top is a rounded end, not a fold.
 5. **Junctions.**
    - At each junction, the two ends that come closest to running straight through it
      (within 35 degrees) get one shared tangent.
@@ -78,23 +80,28 @@ it as the slider "Wire style: as drawn ... Wirework".
 6. **Small closed shapes.** A shape under 8 to 22 mm round becomes the ellipse with the same
    area, centroid and spread, if it is within 15 % of its size of one. A shape with one or
    two points becomes a teardrop or a lens if that fits at least as well. A small shape
-   under 8 mm that is not elliptical, such as a triangle, is left as it is.
+   under 8 mm that is not elliptical, such as a triangle, is left as it is. A closed shape of
+   any size with no corners (a moon, an oval) is drawn as its true circle or ellipse when
+   that lies within the fitting tolerance of it.
 7. **Free ends.** A free end is fitted first, so it finishes on one long arc. A butting end
    meets its wall near square, on the wall where it now lies.
 8. **Checks.** Every result is checked against the drawn (traced) line in both directions,
    within a hard limit of 0.35 to 0.8 mm by strength, and for self-crossing.
+   - A short wire gets less: its limit is at most an eighth of its length and its fitting
+     tolerance at most a sixteenth (full freedom from about 6 mm).
    - If a check fails, the fit is retried at half and a quarter of the tolerance, then
-     the wire keeps its smoothed form.
-   - Walls that cross fall back to plain smoothing, then to the traced line.
-   - A styled free line that crosses anything goes back to its plain form.
+     the wire stays exactly as it is unstyled.
+   - A styled line in a crossing goes back to its unstyled form; an unstyled free line
+     meets its walls where they now lie, and if that crosses, those walls go back too. This
+     repeats until no styled line crosses anything, so styling never adds a crossing.
 9. **What styling never changes.** Whether a free line exists, and whether it shows at the
-   default detail, is decided on today's plain smoothing. Styling never changes which
+   default detail, is decided on the unstyled walls, exactly as at strength 0. Styling never changes which
    lines exist, their levels, or the cells.
 10. **Colour preview.** The preview (`label_map`) is redrawn from the walls as they now lie,
     with `relabel` in `outline.ts`. At strength 0 nothing changes: the output is
     byte-identical and the golden kit test passes.
 
-**Measured in software,** on four original stand-in outlines (owl, koi, flower, dragon). The
+**Measured in software (first pass, before the fixes below),** on four original stand-in outlines (owl, koi, flower, dragon). The
 owner's sample outlines were not available in that session. Same crop, default detail,
 strengths 0 / 0.3 / 1.0. The table gives curvature sign changes per drawing (all wires) and
 the mean kink through junctions:
@@ -114,10 +121,69 @@ today's output last on all four drawings, with a large gap. Stylised (1.0) ranke
 three and faithful (0.3) first on the koi. The gap between faithful and stylised was small
 to moderate.
 
+**Measured in software on the 71-picture test set** (2026-12-11, second pass). The owner asked
+for the 71 pictures of the DCT discovery round (wildlife, nature, botanical, artwork; photos,
+paintings, prints). Those are colour pictures, so the input was each picture's outline: the
+line ink of its DCT plate in each of the three styles (Minimalist, Japanese-inspired, Art
+Nouveau), made by one automatic pass with no per-picture tuning, cropped to its ink and fitted
+to the card canvas at default detail. That is 213 machine-drawn outlines, cleaner than a hand
+tracing. The pictures are third-party and stay outside the repository; the results are
+described here in words and numbers only.
+
+Totals per style at strengths 0 / 0.3 / 1.0 (all wires; unevenness is the total change of
+curvature per 100 mm of wire, `unevenness` in `wirestats.ts`; lower is fairer):
+
+| Style | Unevenness | Sign changes per wire | Max distance from drawn line, median / max (mm) | Kink through junctions, median (deg) |
+|---|---|---|---|---|
+| Minimalist | 6.31 / 4.40 / 3.51 | 2.06 / 2.32 / 1.93 | 0.28 / 0.30 / 0.45, max 0.64 | 11.7 / 8.1 / 7.7 |
+| Japanese-inspired | 5.86 / 4.11 / 3.40 | 0.79 / 0.81 / 0.66 | 0.19 / 0.31 / 0.45, max 0.64 | 11.9 / 9.1 / 8.7 |
+| Art Nouveau | 3.98 / 2.38 / 1.79 | 0.14 / 0.22 / 0.19 | 0.31 / 0.33 / 0.45, max 0.64 | 10.4 / 7.8 / 7.5 |
+
+- Unevenness fell at 1.0 on 207 of 213 drawings.
+- Sign changes went up on many drawings, most of all on Art Nouveau (43 of 71 at 1.0). These
+  outlines were already clean, so a few new reversals at the joins between arcs count for
+  more than any wobble removed.
+- No drawing changed its cells. No drawing had more crossings than at strength 0; at 1.0 the
+  styled designs had fewer, because a crossing that styling resolves stays resolved.
+- Wire counts changed by under 1 % (chaining through junctions changes slightly, as the
+  through tangents change); total length fell about 1 %.
+
+**Bugs this run found, now fixed** (each in its own commit):
+- On dense ornament, free lines were decided against walls that had not been through the
+  crossing fall-back, so 3 drawings changed a free line's level or lost one; and a clean-up
+  pass could put back a wall the fall-back had rejected, adding crossings (25 on one
+  drawing). Fixed as in steps 8 and 9.
+- Drawn moons and ovals wider than the small-shape size came out lopsided from a chain of
+  arcs. Fixed as in step 6.
+- Petal tips, leaf lobes and scale tops folded into points, and clusters of tiny cells
+  crumpled. Steps 1, 4 and 8 reduce this.
+
+**Looked at, all 213, at 0 / 0.3 / 1.0.** At 1.0, long contours become single confident
+curves (backs, hills, crowns), horizons straighten, eyes and moons become true circles, and
+Art Nouveau frames keep their shape. What still looks wrong:
+- Clusters of tiny cells (a flower head of small cells) are still less regular than drawn.
+- Cloud scallops and gentle waves are flattened at 1.0, sometimes into a slight wobble: the
+  heavier pre-smoothing removes features under about 1 mm high, within the hard limit.
+- A wavy leaf edge becomes more angular: its notches turn into V shapes.
+- A long gentle curve can come out as a flat run and then a tighter bend (seen on an arch
+  frame). Pinning each arc's direction to the drawn line's direction was tried; it helped on
+  10 of 26 drawings and made 2 much worse, so it was not kept.
+
+**Blind review on the 71-picture set.** A sub-agent that had not seen the work ranked 18
+drawings (6 per style, chosen at random) as shuffled A/B/C of strengths 0, 0.3 and 1.0, best to
+worst. Judged, not measured; the images were small, so close calls are the least reliable.
+- Ranked first: 0.3 eight times, 1.0 six, 0 four. Ranked last: 1.0 eight times, 0 seven,
+  0.3 three. Mean rank (1 = best): 0.3 1.72, 1.0 2.11, 0 2.17.
+- By style, firsts: Art Nouveau 1.0 three and 0.3 three; Minimalist 0.3 three and 0 three;
+  Japanese-inspired 1.0 three, 0.3 two, 0 one.
+- Where 1.0 lost, the reasons given were lumpy circles in a cluster of small cells, lost
+  notches on a tree, and a hooked line end. Where 0 lost, faceted and lopsided circles.
+- Reading: on clean machine outlines the faithful setting is the safe one; 1.0 divides, best
+  on 6 and worst on 8. Unlike the stand-in run, today's output is no longer clearly last,
+  because these outlines start clean.
+
 **What still looks un-wirelike:**
 - Small curls at line ends are fitted by short arcs and can look squarish.
-- A tight round hump, such as a scale top, can still come out pointed at 1.0.
-- Sign changes did not fall on the dragon, whose lines were already clean.
 - Even spacing of near-parallel wires (principle 10) is not built.
 - Clothoids (curvature that changes along a curve, as in a whiplash or a decaying
   spiral) are not built: arcs only.

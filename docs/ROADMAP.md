@@ -62,8 +62,13 @@ butts turned toward square, ideal small closed shapes, deliberate free ends, a h
 against the drawn line, and the colour preview redrawn from the moved wires. Details and
 numbers: `INTERPRETATION.md` A2c; the study behind it: `research/wire_style.md`.
 
+Second pass (2026-12-11) on the 71-picture DCT test set, 213 machine-drawn outlines: fixed added
+crossings, changed free lines, lopsided circles and folded petal tips. A blind review preferred
+0.3 most often; 1.0 was best on some drawings and worst on more. Open: clusters of tiny cells,
+flattened scallops and waves, angular wavy leaf edges.
+
 Waiting for the owner's judgement on real outlines:
-- the default strength;
+- the default strength (0.3 is the measured safe choice);
 - folds against round humps;
 - T against tangent-Y junctions.
 

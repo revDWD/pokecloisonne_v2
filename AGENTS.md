@@ -140,6 +140,10 @@ message whether the change was software-checked only.
   - The styling checkbox is now a strength slider stored in `set_style`. Strength 0 is
     unchanged.
   - Measured on original stand-in outlines; a blind review preferred the styled versions.
+  - Second pass on the 71-picture DCT test set (213 machine-drawn outlines, kept outside the
+    repo): found and fixed added crossings, changed free lines, lopsided circles and folded
+    petal tips. Never changes cells or adds a crossing on that set. Open: clusters of tiny
+    cells, flattened scallops (A2c).
   - Waiting on the owner's judgement on real outlines.
   - Python copy not updated.
 - Waiting on the owner: `docs/DECISIONS.md` Q-list. Wanted from the owner: sample SVG files; agreement to copy V1's `cad/` here.
