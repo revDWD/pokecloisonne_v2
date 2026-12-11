@@ -2,8 +2,9 @@
 // Input is an ink mask (1 = line); everything the user draws later is added to that mask
 // and this runs again, so there is one mechanism for the original lines and for edits.
 import { chaikin, length, simplify, traceArcs, type Pt } from "./arcs";
-import { chamfer, label4, nearestFill, thin } from "./raster";
+import { chamfer, label4, nearestFill, paintLine, thin } from "./raster";
 import { smoothPath } from "./smooth";
+import { dirFrom, junctionTangents, squareEnd, styleWire, wireStyle, type WireEnds } from "./wire";
 import { findCrossings } from "../core/checks";
 import type { Cell, Design, Wall } from "../core/graph";
 
@@ -35,12 +36,13 @@ export function strokeWidth(ink: Ink): number {
   return Math.max(2, 2 * v[v.length >> 1]);
 }
 
-/** Smoothing for the optional styling pass: stronger low-pass, larger minimum radius, corners
- *  up to a right angle rounded off, and more freedom to leave the drawn line. Experimental. */
-export const STYLE_SMOOTH = { sigma_mm: 0.9, min_radius_mm: 1.6, max_shift_mm: 0.8, corner_deg: 100 };
-
-export function interpretOutline(ink: Ink, opts: { simplify_mm?: number; styled?: boolean } = {}): Design {
+/** `strength` 0 is the plain bend-aware smoothing; above 0 the wire styling pass (wire.ts) runs,
+ *  from faithful wirework (low) to stylised (1). It changes how lines are drawn, never which
+ *  lines exist or where the cells are. */
+export function interpretOutline(ink: Ink, opts: { simplify_mm?: number; strength?: number } = {}): Design {
   const { width: w, height: h, mm_per_px: mm } = ink;
+  const st = (opts.strength ?? 0) > 0 ? wireStyle(opts.strength!) : null;
+  const pre = st ? { sigma_mm: st.sigma_mm, min_radius_mm: st.min_radius_mm } : undefined;
   const tol = (opts.simplify_mm ?? 0.12) / mm;
   // Solid black shapes (a filled eye, a pupil) are areas, not very thick lines: hollow them
   // out, leaving a normal line round the edge, so each becomes a cell of its own.
@@ -86,11 +88,18 @@ export function interpretOutline(ink: Ink, opts: { simplify_mm?: number; styled?
     border[arc.a].set(arc.b, (border[arc.a].get(arc.b) ?? 0) + len);
     border[arc.b].set(arc.a, (border[arc.b].get(arc.a) ?? 0) + len);
     // bend-aware smoothing: wobble goes, deliberate corners and the junction ends stay
-    // small closed shapes (an eye) are not styled: heavy smoothing would shrink them
-    const style = opts.styled && !(arc.island && length(arc.pts) * mm < 20) ? STYLE_SMOOTH : undefined;
-    const p = smoothPath(arc.pts.map(([x, y]): Pt => [x * mm, y * mm]), arc.island, style);
+    // (small closed shapes keep the light smoothing: heavy smoothing would shrink an eye)
+    const p = smoothPath(arc.pts.map(([x, y]): Pt => [x * mm, y * mm]), arc.island, arc.island && len * mm < 20 ? undefined : pre);
     walls.push({ id: `w${walls.length + 1}`, a: arc.a, b: arc.b, level: 0, closed: arc.island, free: false, length_mm: length(p), points: p });
     rough.push(arc);
+  }
+  // Wire styling: arcs, folds, one tangent through a junction, ideal small shapes.
+  if (st) {
+    const ends = junctionTangents(walls.map((wl) => ({ pts: wl.points, closed: wl.closed })), [w * mm, h * mm], st);
+    walls.forEach((wl, i) => {
+      const s = styleWire(wl.points, rough[i].pts.map(([x, y]): Pt => [x * mm, y * mm]), wl.closed, st, ends[i]);
+      if (s) { wl.points = s; wl.length_mm = length(s); }
+    });
   }
   // Smoothing moves neighbouring walls independently. If two of them now cross, put those
   // two back to the plain traced line, which cannot cross.
@@ -100,7 +109,7 @@ export function interpretOutline(ink: Ink, opts: { simplify_mm?: number; styled?
     walls.forEach((wl, i) => {
       if (!bad.has(wl.id)) return;
       // first retreat from styling to plain smoothing, then to the traced line
-      wl.points = pass === 0 && opts.styled ? smoothPath(rough[i].pts.map(([x, y]): Pt => [x * mm, y * mm]), rough[i].island)
+      wl.points = pass === 0 && st ? smoothPath(rough[i].pts.map(([x, y]): Pt => [x * mm, y * mm]), rough[i].island)
         : chaikin(simplify(rough[i].pts, tol), 2, rough[i].island).map(([x, y]): Pt => [x * mm, y * mm]);
       wl.length_mm = length(wl.points);
     });
@@ -116,42 +125,114 @@ export function interpretOutline(ink: Ink, opts: { simplify_mm?: number; styled?
   const r = Math.round(sw * 1.5) + 1;
   const loose = new Uint8Array(w * h);
   for (let i = 0; i < loose.length; i++) loose[i] = data[i] && dist[i] > r ? 1 : 0;
+  const plainFree = new Map<string, Pt[]>();
+  const nearest = (pt: Pt, pts: Pt[]) => {
+    let best: Pt = pts[0], bd = Infinity, ba = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.max(0, Math.min(1, ((pt[0] - ax) * dx + (pt[1] - ay) * dy) / l2)) : 0;
+      const q: Pt = [ax + t * dx, ay + t * dy], d = Math.hypot(pt[0] - q[0], pt[1] - q[1]);
+      if (d < bd) { bd = d; best = q; ba = Math.atan2(dy, dx); }
+    }
+    return { q: best, d: bd, ang: ba };
+  };
+  // Whether a free line exists, and how it shows, is decided on today's plain smoothing, so
+  // styling never changes which lines there are.
+  const walls0 = st ? rough.map((a) => smoothPath(a.pts.map(([x, y]): Pt => [x * mm, y * mm]), a.island)) : walls.map((wl) => wl.points);
   for (const path of strokes(thin(loose, w, h), w, h)) {
-    const p = smoothPath(path.map(([x, y]): Pt => [x * mm, y * mm]), false, opts.styled ? STYLE_SMOOTH : undefined);
+    const drawn = path.map(([x, y]): Pt => [x * mm, y * mm]);
+    let p = smoothPath(drawn, false);
     // A line that branches off an outline was cut back from it when the loose ink was
     // separated. Carry each such end on to the wall so it butts against it, as drawn.
-    const reach = (r + 4) * mm;
+    const reach = (r + 4) * mm, hit = [-1, -1], tip: Pt[] = [p[0], p[p.length - 1]];
     for (const end of [0, p.length - 1]) {
       let best: Pt | null = null, bd = reach;
-      for (const wl of walls) {
-        if (wl.free) continue;
-        for (let i = 1; i < wl.points.length; i++) {
-          const [ax, ay] = wl.points[i - 1], [bx, by] = wl.points[i], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
-          const t = l2 ? Math.max(0, Math.min(1, ((p[end][0] - ax) * dx + (p[end][1] - ay) * dy) / l2)) : 0;
-          const q: Pt = [ax + t * dx, ay + t * dy], d = Math.hypot(p[end][0] - q[0], p[end][1] - q[1]);
-          if (d < bd) { bd = d; best = q; }
-        }
-      }
+      walls0.forEach((pts, i) => {
+        const n = nearest(p[end], pts);
+        if (n.d < bd) { bd = n.d; best = n.q; hit[end ? 1 : 0] = i; }
+      });
       if (best) { if (end === 0) p.unshift(best); else p.push(best); }
     }
     const len = length(p);
     if (len < 1) continue;
-    const [mx, my] = path[path.length >> 1];
-    const cell = labels[Math.min(h - 1, Math.floor(my)) * w + Math.min(w - 1, Math.floor(mx))];
     // A curved wire stands on its edge; a straight one falls over. Lines that cannot stand
     // start hidden (just below the default level) and come back with the slider or a tap.
     const stands = sagitta(p) >= STAND_SAGITTA_MM && len >= 4;
+    let plain = p;
+    if (st) {
+      // the styling pass's own smoothing, butted on to the walls where they now lie
+      const q = smoothPath(drawn, false, pre), axis: (number | undefined)[] = [undefined, undefined];
+      for (const e of [0, 1]) {
+        if (hit[e] < 0) continue;
+        const n = nearest(tip[e], walls[hit[e]].points);
+        axis[e] = n.ang;
+        if (e === 0) { q.unshift(n.q); drawn.unshift(n.q); } else { q.push(n.q); drawn.push(n.q); }
+      }
+      plain = p = q;
+      // a butting end meets its wall near square; an end in the open finishes on one arc
+      const ends: WireEnds = {};
+      if (axis[0] !== undefined) ends.start = squareEnd(dirFrom(p, false), axis[0], st);
+      if (axis[1] !== undefined) ends.end = squareEnd(dirFrom(p, true), axis[1], st) + Math.PI;
+      const s = styleWire(p, drawn, false, st, ends, { start: axis[0] === undefined, end: axis[1] === undefined });
+      if (s) p = s;
+    }
+    const [mx, my] = path[path.length >> 1];
+    const cell = labels[Math.min(h - 1, Math.floor(my)) * w + Math.min(w - 1, Math.floor(mx))];
     const level = stands ? len / 3 : Math.min(len / 3, default_level * 0.99);
-    walls.push({ id: `w${walls.length + 1}`, a: cell, b: cell, level, closed: false, free: true, length_mm: len, points: p });
+    walls.push({ id: `w${walls.length + 1}`, a: cell, b: cell, level, closed: false, free: true, length_mm: length(p), points: p });
+    plainFree.set(walls[walls.length - 1].id, plain);
   }
+  // a styled free line that now crosses something goes back to its plain form; then a wall
+  // that still crosses one goes back to plain smoothing
+  if (st) for (let pass = 0; pass < 2; pass++) {
+    const bad = new Set(findCrossings(walls).flatMap((c) => [c.a, c.b]));
+    if (!bad.size) break;
+    walls.forEach((wl, i) => {
+      if (!bad.has(wl.id)) return;
+      const back = wl.free ? plainFree.get(wl.id) : pass ? smoothPath(rough[i].pts.map(([x, y]): Pt => [x * mm, y * mm]), rough[i].island) : undefined;
+      if (back) { wl.points = back; wl.length_mm = length(back); }
+    });
+  }
+
+  // the colour preview follows the moved wires (only when styled: plain smoothing stays
+  // within 0.3 mm, under the wire, and its preview is unchanged)
+  const label_map = st ? relabel(labels, w, h, mm, walls) : labels;
 
   return {
     schema: "design-graph/0.3", kind: "outline",
     window_mm: [w * mm, h * mm], cells, walls, default_level,
     max_level: Math.max(default_level, ...walls.map((x) => x.level)),
-    label_map: { width: w, height: h, mm_per_px: mm, labels },
+    label_map: { width: w, height: h, mm_per_px: mm, labels: label_map },
     stroke_px: sw, warnings: [],
   };
+}
+
+/** Base-cell labels redrawn from the walls as they now lie. Each region between the walls takes
+ *  the label most of it had; a region whose pixels disagree (a leak where two walls left a gap
+ *  in the drawing) keeps its old labels. */
+export function relabel(labels: Int32Array, w: number, h: number, mm: number, walls: Wall[]): Int32Array {
+  const mask = new Uint8Array(w * h);
+  for (const wl of walls) if (!wl.free) paintLine(mask, w, h, wl.points.map(([x, y]): Pt => [x / mm, y / mm]), 0.75);
+  const open = new Uint8Array(w * h);
+  for (let i = 0; i < open.length; i++) open[i] = mask[i] ? 0 : 1;
+  const cc = label4(open, w, h), votes = new Map<number, Map<number, number>>();
+  for (let i = 0; i < open.length; i++) {
+    if (!open[i]) continue;
+    const c = cc.labels[i];
+    let v = votes.get(c);
+    if (!v) votes.set(c, (v = new Map()));
+    v.set(labels[i], (v.get(labels[i]) ?? 0) + 1);
+  }
+  const winner = new Map<number, number>();
+  for (const [c, v] of votes) {
+    let best = 0, bl = 0, tot = 0;
+    for (const [l, k] of v) { tot += k; if (k > best) { best = k; bl = l; } }
+    if (best >= 0.9 * tot) winner.set(c, bl);
+  }
+  const out = new Int32Array(w * h);
+  for (let i = 0; i < out.length; i++) if (open[i]) out[i] = winner.get(cc.labels[i]) ?? labels[i];
+  nearestFill(out, w, h);
+  return out;
 }
 
 /** No colour in an outline: pale tints that tell neighbours apart. */

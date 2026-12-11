@@ -98,7 +98,11 @@
               <button data-view="original">Original</button>
             </div>
             <label class="check"><input id="ghosts" type="checkbox" checked /> Show removed lines (dashed)</label>
-            <label class="check"><input id="style" type="checkbox" /> Cloisonné styling (experimental): rounder, more flowing wires</label>
+            <div class="group" id="stylegroup">
+              <label for="style">Wire style: as drawn <span class="grow"></span> Wirework</label>
+              <input id="style" type="range" min="0" max="1" step="0.05" value="0" aria-describedby="stylenote" />
+              <span id="stylenote" class="note"></span>
+            </div>
           </section>
           <div class="group col panel">
             <button id="kit" class="btn primary">Export manufacturing kit (.zip)</button>

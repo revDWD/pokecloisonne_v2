@@ -6,7 +6,7 @@ import { kitFiles } from "./core/kitfiles";
 import { patternData, patternDataScad } from "./core/scad";
 import { buildFixtures, KIT_PREBUILT, PATTERN_PARTS } from "./cad";
 import { zipSync } from "fflate";
-import { cellAt, cellGroups, groupInfo, History, isWire, levelStops, midpoint, styledOf, wallAt, type Design, type EditState, type Op, type Pt } from "./core/graph";
+import { cellAt, cellGroups, groupInfo, History, isWire, levelStops, midpoint, styleOf, wallAt, type Design, type EditState, type Op, type Pt } from "./core/graph";
 import { review, type Review } from "./core/review";
 import { derive, deserialize, serialize, type Project } from "./core/session";
 import { demoInk } from "./demo";
@@ -348,7 +348,9 @@ function render() {
   const idx = stops.findIndex((v) => v >= state.level - 1e-9);
   $<HTMLInputElement>("detail").value = String(stops.length - 1 - (idx < 0 ? stops.length - 1 : idx));
   const pins = history.ops.filter((o) => o.op !== "set_level" && o.op !== "set_style").length;
-  $<HTMLInputElement>("style").checked = styledOf(history.ops);
+  const strength = styleOf(history.ops);
+  $<HTMLInputElement>("style").value = String(strength);
+  $("stylenote").textContent = strength === 0 ? "As drawn: the traced line, smoothed." : strength < 0.5 ? "Faithful wirework: arcs and clean folds, close to the drawing." : "Stylised wirework: fewer, longer arcs; may leave the drawn line by up to " + (0.35 + 0.45 * strength).toFixed(1) + " mm.";
   $("stats").innerHTML =
     `<dt>Wires in the art</dt><dd>${rv.wires}</dd><dt>Wire length</dt><dd>${rv.wire_mm.toFixed(0)} mm</dd>` +
     `<dt>Cells to fill</dt><dd>${rv.cells}</dd><dt>Sharp folds</dt><dd>${rv.corners}</dd><dt>Free wires</dt><dd>${rv.free}</dd><dt>Your edits</dt><dd>${pins}</dd>`;
@@ -436,7 +438,10 @@ $<HTMLInputElement>("detail").addEventListener("input", (e) => {
 });
 $<HTMLInputElement>("detail").addEventListener("change", () => { sliding = false; });
 $("ghosts").addEventListener("change", render);
-$("style").addEventListener("change", (e) => push({ op: "set_style", on: (e.target as HTMLInputElement).checked }));
+$("style").addEventListener("change", (e) => {
+  const v = Math.round(Number((e.target as HTMLInputElement).value) * 20) / 20;
+  push(v > 0 ? { op: "set_style", on: true, strength: v } : { op: "set_style", on: false });
+});
 $("reviewbtn").addEventListener("click", () => { reviewing = !reviewing; if (reviewing && view === "card") view = "pattern"; render(); });
 const step = (redo: boolean) => { if ($("editor").hidden) return; if (redo) history.redo(); else history.undo(); mergeFirst = null; render(); };
 $("undo").addEventListener("click", () => step(false));

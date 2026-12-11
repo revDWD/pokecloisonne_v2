@@ -3,7 +3,7 @@ import { simplify, chaikin, traceArcs, type Pt } from "../engine/arcs";
 import { suggestGaps } from "../engine/gaps";
 import { interpretOutline, type Ink } from "../engine/outline";
 import { paintLine } from "../engine/raster";
-import { cellAt, cellGroups, chainWires, History, isWire, midpoint, replay, wallAt, type Op } from "./graph";
+import { cellAt, cellGroups, chainWires, History, isWire, LEGACY_STYLE_STRENGTH, midpoint, replay, styleOf, validOp, wallAt, type Op } from "./graph";
 import { review } from "./review";
 import { derive, deserialize, serialize } from "./session";
 
@@ -131,20 +131,30 @@ describe("editing", () => {
     const few = review(design, replay(design, [{ op: "set_level", level: 4 }]));   // eyes absorbed
     expect(few.cells).toBe(3);
   });
-  it("styling rounds corners without changing the cells, and is one undoable op", () => {
+  it("wire styling changes how lines are drawn, never which lines exist or where they meet; strength is an op", () => {
     const d = new Uint8Array(W * H);
     paintLine(d, W, H, [[150, 100], [450, 100], [450, 350], [150, 350], [150, 100]], 2);      // a box
     paintLine(d, W, H, [[150, 220], [220, 180], [290, 260], [360, 180], [450, 220]], 2);      // a zigzag across it
+    paintLine(d, W, H, [[300, 120], [303, 140], [298, 160]], 2);                              // a free stroke
     const box: Ink = { data: d, width: W, height: H, mm_per_px: MM };
-    const plain = derive(box, []), styled = derive(box, [{ op: "set_style", on: true }]);
-    expect(styled.design.cells.length).toBe(plain.design.cells.length);
-    expect(review(styled.design, styled.state).corners).toBeLessThan(review(plain.design, plain.state).corners);
-    expect(review(styled.design, styled.state).issues.some((i) => i.kind === "crossing")).toBe(false);
-    for (const w of styled.design.walls.filter((x) => !x.closed)) {                           // junctions did not move
-      const ends = [w.points[0], w.points[w.points.length - 1]];
-      for (const e of ends) expect(plain.design.walls.some((p) => p.points.some((q) => Math.hypot(q[0] - e[0], q[1] - e[1]) < 1e-9))).toBe(true);
+    const plain = derive(box, []);
+    for (const strength of [0.2, 0.6, 1]) {
+      const styled = derive(box, [{ op: "set_style", on: true, strength }]);
+      expect(styled.design.cells).toEqual(plain.design.cells);
+      expect(styled.design.walls.map((w) => [w.a, w.b, w.free, w.level])).toEqual(plain.design.walls.map((w) => [w.a, w.b, w.free, w.level]));
+      expect(review(styled.design, styled.state).issues.some((i) => i.kind === "crossing")).toBe(false);
+      for (const w of styled.design.walls.filter((x) => !x.closed && !x.free)) {                // junctions did not move
+        const p = plain.design.walls.find((x) => x.id === w.id)!;
+        expect(w.points[0]).toEqual(p.points[0]);
+        expect(w.points.at(-1)).toEqual(p.points.at(-1));
+      }
     }
-    expect(derive(box, [{ op: "set_style", on: true }, { op: "set_style", on: false }]).design.walls[0].points).toEqual(plain.design.walls[0].points);
+    // the old checkbox op still loads, as a middle strength; switching off is today's output
+    expect(derive(box, [{ op: "set_style", on: true }]).design.walls).toEqual(derive(box, [{ op: "set_style", on: true, strength: LEGACY_STYLE_STRENGTH }]).design.walls);
+    expect(derive(box, [{ op: "set_style", on: true, strength: 1 }, { op: "set_style", on: false }]).design.walls[0].points).toEqual(plain.design.walls[0].points);
+    expect(styleOf([{ op: "set_style", on: true, strength: 0.4 }])).toBe(0.4);
+    expect(validOp({ op: "set_style", on: true, strength: 2 })).toBe(false);
+    expect(validOp({ op: "set_style", on: true, strength: 0.5 })).toBe(true);
   });
   it("flags a sliver between two close wires", () => {
     const d = new Uint8Array(W * H);
