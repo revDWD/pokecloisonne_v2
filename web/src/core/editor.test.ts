@@ -156,6 +156,31 @@ describe("editing", () => {
     expect(validOp({ op: "set_style", on: true, strength: 2 })).toBe(false);
     expect(validOp({ op: "set_style", on: true, strength: 0.5 })).toBe(true);
   });
+  it("wire styling adds no crossing and keeps every line's level, even in crowded drawings", () => {
+    // seeded scribbles: closed loops and loose strokes packed close together, so that plain
+    // smoothing has to fall back in places. Styling used to decide the free lines against walls
+    // that had not fallen back (changing their levels) and could let a crossing back in. (These
+    // drawings do not reproduce that failure, which needed dense ornament; they guard the promise.)
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < 3; k++) {
+      const d = new Uint8Array(W * H);
+      for (let i = 0; i < 9; i++) ring(d, 120 + rnd() * 360, 90 + rnd() * 280, 8 + rnd() * 70);
+      for (let i = 0; i < 14; i++) {
+        let x = 100 + rnd() * 400, y = 80 + rnd() * 300; const pts: Pt[] = [[x, y]];
+        for (let j = 0; j < 4; j++) { x += (rnd() - 0.5) * 60; y += (rnd() - 0.5) * 60; pts.push([x, y]); }
+        paintLine(d, W, H, pts, 2);
+      }
+      const ink: Ink = { data: d, width: W, height: H, mm_per_px: MM };
+      const plain = derive(ink, []), crossings = (x: ReturnType<typeof derive>) => review(x.design, x.state).issues.filter((i) => i.kind === "crossing").length;
+      for (const strength of [0.3, 1]) {
+        const styled = derive(ink, [{ op: "set_style", on: true, strength }]);
+        expect(styled.design.walls.map((w) => [w.a, w.b, w.free, w.level])).toEqual(plain.design.walls.map((w) => [w.a, w.b, w.free, w.level]));
+        expect(styled.design.cells).toEqual(plain.design.cells);
+        expect(crossings(styled)).toBeLessThanOrEqual(crossings(plain));
+      }
+    }
+  });
   it("flags a sliver between two close wires", () => {
     const d = new Uint8Array(W * H);
     ring(d, 300, 230, 150);
