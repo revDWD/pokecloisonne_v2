@@ -69,7 +69,7 @@ function resample(c: Pt[], closed: boolean, h: number): Samples {
 interface Corners { peaks: number[]; flagged: Uint8Array }
 
 /** Deliberate corners: turn between the paths ~1 mm before and ~1 mm after exceeds the threshold. */
-function detectCorners(x: Float64Array, y: Float64Array, N: number, closed: boolean, step: number, cornerDeg: number): Corners {
+export function detectCorners(x: Float64Array, y: Float64Array, N: number, closed: boolean, step: number, cornerDeg: number): Corners {
   const flagged = new Uint8Array(N);
   const k = Math.max(1, Math.round(CORNER_SPAN / step));
   if (closed ? N <= 2 * k + 1 : N < 2 * Math.ceil(k / 2) + 3) return { peaks: [], flagged };
